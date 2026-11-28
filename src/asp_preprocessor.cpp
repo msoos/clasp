@@ -444,6 +444,8 @@ ValueRep Preprocessor::simplifyBody(PrgBody* b, bool reclass, VarVec& supported)
 			// New false body. If it was derived to false, we can ignore the body.
 			// Otherwise, we have a new integrity constraint.
 			if (!b->relevant()) {
+				// Reclassify if var is not used, otherwise it would remain unconstrained
+				if (getRootAtom(b->literal()) == varMax) { ret = value_weak_true; }
 				b->clearLiteral(true);
 			}
 		}
