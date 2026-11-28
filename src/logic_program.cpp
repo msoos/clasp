@@ -1356,8 +1356,10 @@ struct LogicProgram::DlpTr : public RuleTransform::ProgramAdapter {
 		Rule rs = rule.rule();
 		PrgAtom* a = self->getAtom(rs.head[0]);
 		PrgBody* B = self->assignBodyFor(rs, meta, type, gamma);
+		// e.g. RuleTransform adds the choice head of a sum rule via an aux atom
+		EdgeType t = r.ht == Head_t::Choice ? PrgEdge::Choice : type;
 		if (B->value() != value_false && !B->hasHead(a, PrgEdge::Normal)) {
-			B->addHead(a, type);
+			B->addHead(a, t);
 			self->stats.gammas += uint32(gamma);
 		}
 	}
