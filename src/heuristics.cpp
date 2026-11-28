@@ -360,7 +360,7 @@ void ClaspVmtf::startInit(const Solver& s) {
 }
 
 void ClaspVmtf::addToList(Var v) {
-	assert(v && v < score_.size() && !score_[v].inList());
+	assert(v && v < score_.size() && !inList(v));
 	VarInfo& link    = score_[v];
 	Var   tl         = score_[0].prev_;
 	link.next_       = 0;
@@ -371,7 +371,7 @@ void ClaspVmtf::addToList(Var v) {
 }
 
 void ClaspVmtf::removeFromList(Var v) {
-	assert(v && v < score_.size() && score_[v].inList());
+	assert(v && v < score_.size() && inList(v));
 	VarInfo& link    = score_[v];
 	score_[link.next_].prev_ = link.prev_;
 	score_[link.prev_].next_ = link.next_;
@@ -398,7 +398,7 @@ void ClaspVmtf::endInit(Solver& s) {
 		for (Var v = 1; v <= s.numVars(); ++v) {
 			if (s.value(v) == value_free) {
 				score_[v].activity(decay_);
-				if (!score_[v].inList()) {
+				if (!inList(v)) {
 					addToList(v);
 				}
 			}
@@ -414,7 +414,7 @@ void ClaspVmtf::endInit(Solver& s) {
 		for (Var v = 1; v <= s.numVars(); ++v) {
 			if (s.value(v) == value_free) {
 				score_[v].activity(decay_);
-				if (!score_[v].inList()) {
+				if (!inList(v)) {
 					score_[v].activity_ = momsScore(s, v);
 					score_[v].decay_    = momsStamp;
 					vars.push_back(v);
@@ -437,14 +437,14 @@ void ClaspVmtf::updateVar(const Solver& s, Var v, uint32 n) {
 	if (s.validVar(v)) {
 		growVecTo(score_, v+n, VarInfo());
 		for (uint32 end = v+n; v != end; ++v) {
-			if (!score_[v].inList()) { addToList(v); }
+			if (!inList(v)) { addToList(v); }
 			else                     { front_ = getFront(); }
 		}
 	}
 	else if (v < score_.size()) {
 		if ((v + n) > score_.size()) { n = score_.size() - v; }
 		for (uint32 x = v + n; x-- != v; ) {
-			if (score_[x].inList()) {
+			if (inList(x)) {
 				removeFromList(x);
 			}
 		}
@@ -453,7 +453,7 @@ void ClaspVmtf::updateVar(const Solver& s, Var v, uint32 n) {
 
 void ClaspVmtf::simplify(const Solver& s, LitVec::size_type i) {
 	for (; i < s.numAssignedVars(); ++i) {
-		if (score_[s.trail()[i].var()].inList()) {
+		if (inList(s.trail()[i].var())) {
 			removeFromList(s.trail()[i].var());
 		}
 	}
@@ -486,7 +486,7 @@ void ClaspVmtf::newConstraint(const Solver& s, const Literal* first, LitVec::siz
 		}
 		for (VarVec::size_type i = 0; i != mtf_.size(); ++i) {
 			Var v = mtf_[i];
-			if (score_[v].inList()) {
+			if (inList(v)) {
 				moveToFront(v);
 			}
 		}

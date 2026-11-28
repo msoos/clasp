@@ -186,6 +186,8 @@ protected:
 private:
 	Literal selectRange(Solver& s, const Literal* first, const Literal* last);
 	void    addToList(Var v);
+	// VarInfo::inList() can't tell a single list element from a var not in the list (both links are the sentinel)
+	bool    inList(Var v) const { return score_[v].inList() || (v && score_[0].next_ == v); }
 	void    removeFromList(Var v);
 	void    moveToFront(Var v);
 	Var     getNext(Var v) const { return score_[v].next_; }
