@@ -1779,6 +1779,7 @@ PrgAtom* LogicProgram::resize(Atom_t atomId) {
 
 bool LogicProgram::propagate(bool backprop) {
 	assert(frozen());
+	if (hasConflict()) { return false; } // e.g. cleanup in Preprocessor after a conflict: don't add more facts
 	bool oldB = opts_.backprop != 0;
 	opts_.backprop = backprop;
 	for (VarVec::size_type i = 0; i != propQ_.size(); ++i) {
