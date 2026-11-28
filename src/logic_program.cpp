@@ -2035,6 +2035,7 @@ PrgBody* LogicProgram::getTrueBody() {
 }
 PrgBody* LogicProgram::assignBodyFor(const Rule& r, const SRule& meta, EdgeType depEdge, bool simpStrong) {
 	PrgBody* b = getBodyFor(r, meta, depEdge != PrgEdge::Gamma);
+	if (b->eq()) { b = getBody(getEqBody(b->id())); } // findBody() also finds bodies merged into a relevant root
 	if (!b->hasVar() && !b->seen()) {
 		uint32 eqId;
 		b->markDirty();
