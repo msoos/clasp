@@ -491,8 +491,8 @@ ValueRep Preprocessor::simplifyBody(PrgBody* b, bool reclass, VarVec& supported)
 //  value_weak_true: ok but atom should be reclassified
 ValueRep Preprocessor::simplifyHead(PrgHead* h, bool more) {
 	if (!h->hasVar() || !h->relevant()) {
-		// unsupported or eq
-		h->clearLiteral(false);
+		// unsupported or eq; a removed disjunction keeps its var so that finalizeDisjunctions() can fix it
+		if (h->isAtom()) { h->clearLiteral(false); }
 		h->markRemoved();
 		h->clearSupports();
 		h->setInUpper(false);
