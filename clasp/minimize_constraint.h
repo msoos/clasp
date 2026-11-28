@@ -546,8 +546,7 @@ private:
 	bool     push(Solver& s, Literal p, uint32 id);
 	wsum_t*  computeSum(const Solver& s) const;
 	bool     validLowerBound() const {
-		wsum_t cmp = lower_ - upper_;
-		return cmp < 0 || (cmp == 0 && level_ == shared_->maxLevel() && !shared_->checkNext());
+		return lower_ < upper_ || (lower_ == upper_ && level_ == shared_->maxLevel() && !shared_->checkNext());
 	}
 	// data
 	EnumPtr   enum_;      // for supporting (optimal) model enumeration in parallel mode

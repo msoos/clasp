@@ -965,7 +965,8 @@ bool UncoreMinimize::pushPath(Solver& s) {
 		if (todo_.shrink()) {
 			return pushTrim(s);
 		}
-		wsum_t   fixW = upper_ - lower_, low = 0;
+		// saturate: without an upper bound and with a negative lower bound, upper_ - lower_ overflows
+		wsum_t   fixW = lower_ < 0 && upper_ > CLASP_WEIGHT_SUM_MAX + lower_ ? CLASP_WEIGHT_SUM_MAX : upper_ - lower_, low = 0;
 		weight_t maxW = 0;
 		uint32 j = 0, i = 0, end = sizeVec(assume_);
 		bool  ok = true;
@@ -1135,7 +1136,7 @@ bool UncoreMinimize::handleUnsat(Solver& s, bool up, LitVec&) {
 
 bool UncoreMinimize::addNext(Solver& s, bool allowInit) {
 	popPath(s, 0);
-	const wsum_t cmp = (lower_ - upper_);
+	const wsum_t cmp = lower_ < upper_ ? -1 : wsum_t(lower_ > upper_); // lower_ - upper_ may overflow
 	if (disj_) {
 		for (Todo::const_iterator it = todo_.begin(), end = todo_.end(), cs; (cs = it) != end; ++it) {
 			weight_t w = std::numeric_limits<weight_t>::max();
