@@ -253,9 +253,12 @@ bool Preprocessor::addHeadsToUpper(PrgBody* body) {
 	PrgEdge  support;
 	bool ok  = !prg_->hasConflict();
 	int dirty= 0;
-	for (PrgBody::head_iterator it = body->heads_begin(), end = body->heads_end(); it != end && ok; ++it) {
-		head   = prg_->getHead(*it);
-		support= PrgEdge::newEdge(*body, it->type());
+	// index-based: adding a head to body (e.g. from a shrinking disjunction) may move its heads
+	for (uint32 i = 0, end = uint32(body->heads_end() - body->heads_begin()); i != end && ok; ++i) {
+		if (i >= uint32(body->heads_end() - body->heads_begin())) { break; }
+		PrgEdge e = body->heads_begin()[i];
+		head   = prg_->getHead(e);
+		support= PrgEdge::newEdge(*body, e.type());
 		if (head->relevant() && head->value() != value_false) {
 			if (body->value() == value_true && head->isAtom()) {
 				// Since b is true, it is always a valid support for head, head can never become unfounded.
