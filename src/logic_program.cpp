@@ -1354,6 +1354,11 @@ struct LogicProgram::DlpTr : public RuleTransform::ProgramAdapter {
 		if (!self->simplifyRule(r, rule, meta)) { return; }
 		bool gamma = type == PrgEdge::Gamma;
 		Rule rs = rule.rule();
+		if (Potassco::empty(rs.head)) { // simplified to an integrity constraint, e.g. h :- not h
+			PrgBody* B = self->assignBodyFor(rs, meta, type, gamma);
+			if (!B->assignValue(value_false) || !B->propagateValue(*self, true)) { self->setConflict(); }
+			return;
+		}
 		PrgAtom* a = self->getAtom(rs.head[0]);
 		PrgBody* B = self->assignBodyFor(rs, meta, type, gamma);
 		// e.g. RuleTransform adds the choice head of a sum rule via an aux atom
