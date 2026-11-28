@@ -753,6 +753,9 @@ bool LogicProgram::inProgram(Atom_t id) const {
 	return false;
 }
 LogicProgram& LogicProgram::addAssumption(const Potassco::LitSpan& lits) {
+	for (const Potassco::Lit_t* it = Potassco::begin(lits); it != Potassco::end(lits); ++it) {
+		resize(Potassco::atom(*it)); // otherwise newAtom() could hand out the atom again, e.g. as an aux atom
+	}
 	assume_.insert(assume_.end(), Potassco::begin(lits), Potassco::end(lits));
 	return *this;
 }
