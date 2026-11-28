@@ -96,8 +96,10 @@ struct ParallelSolve::SharedData {
 		while (!workQ.empty()) { delete workQ.pop_ret(); }
 		workQ.clear();
 	}
-	const LitVec* requestWork(const Solver& s) {
+	// noWork is set if there is no work left at all (not just because of a sync or terminate request)
+	const LitVec* requestWork(const Solver& s, bool& noWork) {
 		const uint64 m(uint64(1) << s.id());
+		noWork = false;
 		if ((initVec & m) == m) {
 			if (!allowSplit()) {
 				// portfolio mode - all solvers can start with initial path
@@ -109,7 +111,7 @@ struct ParallelSolve::SharedData {
 				return path;
 			}
 		}
-		if (!allowSplit()) { return 0; }
+		if (!allowSplit()) { noWork = true; return 0; }
 		ctx->report(MessageEvent(s, "SPLIT", MessageEvent::sent));
 		// try to get work from split
 		const LitVec* ret = 0;
@@ -120,8 +122,10 @@ struct ParallelSolve::SharedData {
 				break;
 			}
 			postMessage(msg_split, false);
-			if (!enterWait(lock))
+			if (!enterWait(lock)) {
+				noWork = true;
 				break;
+			}
 		}
 		ctx->report("resume after wait", &s);
 		return ret;
@@ -503,6 +507,7 @@ bool ParallelSolve::doInterrupt() {
 // tries to get new work for the given solver
 bool ParallelSolve::requestWork(Solver& s, PathPtr& out) {
 	const LitVec* a = 0;
+	bool noWork = false;
 	for (int popped = 0; !shared_->terminate();) {
 		// only clear path and stop conflict - we don't propagate() here
 		// because we would then have to handle any eventual conflicts
@@ -515,7 +520,7 @@ bool ParallelSolve::requestWork(Solver& s, PathPtr& out) {
 			// this but did not yet have a chance to react on it
 			waitOnSync(s);
 		}
-		else if (a || (a = shared_->requestWork(s)) != 0) {
+		else if (a || (a = shared_->requestWork(s, noWork)) != 0) {
 			assert(s.decisionLevel() == 0);
 			// got new work from work-queue
 			out = a;
@@ -528,8 +533,9 @@ bool ParallelSolve::requestWork(Solver& s, PathPtr& out) {
 			// via the call to popRootLevel()
 			popped = 0;
 		}
-		else if (!shared_->synchronize()) {
+		else if (noWork && !shared_->synchronize()) {
 			// no work left - quitting time?
+			// (without noWork, the request may have been cut short by a sync that has completed by now)
 			terminate(s, true);
 		}
 	}
