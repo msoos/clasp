@@ -104,6 +104,9 @@ RuleTransform::~RuleTransform() {
 }
 
 uint32 RuleTransform::transform(const Rule& r, Strategy s) {
+	if (r.ht == Head_t::Choice && Potassco::empty(r.head)) {
+		return 0; // derives nothing; adding it back would transform it again forever
+	}
 	if (r.sum()) {
 		Atom_t h = !Potassco::empty(r.head) ? r.head[0] : 0;
 		bool aux = r.ht == Head_t::Choice || size(r.head) > 1;
