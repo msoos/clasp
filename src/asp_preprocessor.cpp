@@ -279,10 +279,10 @@ bool Preprocessor::addHeadsToUpper(PrgBody* body) {
 			}
 			head->addSupport(support, PrgHead::no_simplify);
 		}
-		dirty += (head->eq() || head->value() == value_false);
+		dirty += (!head->relevant() || head->value() == value_false);
 	}
 	if (dirty) {
-		// remove eq atoms from head
+		// remove eq, removed, and false atoms from head
 		prg_->getBody(body->id())->markHeadsDirty();
 	}
 	return ok;
