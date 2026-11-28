@@ -860,6 +860,13 @@ bool PrgBody::toData(const LogicProgram& prg, Potassco::RuleBuilder& out) const 
 // prg    The program containing this body
 // strong If true, treats atoms that have no variable associated as false.
 // eqId   The id of a body in prg that is equivalent to this body
+// true if the first goal in [lits, end) with solver literal aLit has the given sign
+static bool samePolarity(const LogicProgram& prg, const Literal* lits, const Literal* end, Literal aLit, bool sign) {
+	for (; lits != end; ++lits) {
+		if ((lits->sign() ? ~prg.getAtom(lits->var())->literal() : prg.getAtom(lits->var())->literal()) == aLit) { return lits->sign() == sign; }
+	}
+	return true;
+}
 bool PrgBody::simplifyBody(LogicProgram& prg, bool strong, uint32* eqId) {
 	if (eqId)        { *eqId  = id(); }
 	if (sBody_ == 0) { return true;   }
@@ -899,7 +906,9 @@ bool PrgBody::simplifyBody(LogicProgram& prg, bool strong, uint32* eqId) {
 			}
 			prg.getAtom(a)->removeDep(id(), !it->sign());
 		}
-		else if (!mark || !ctx.marked(aLit)) {
+		else if (!mark || !ctx.marked(aLit) || (type() != Body_t::Normal && !samePolarity(prg, lits, j, aLit, it->sign()))) {
+			// a positive and a negative subgoal with the same literal are kept apart in sum bodies:
+			// merging them would add or drop the positive dependency for the other's weight
 			if (mark) { ctx.mark(aLit); }
 			if (isEq) { // remember to add edge for new goal later
 				todo.addToBody(Literal(*it));
