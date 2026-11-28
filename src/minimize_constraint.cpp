@@ -825,6 +825,7 @@ bool UncoreMinimize::integrate(Solver& s) {
 	assert(!s.isFalse(tag_));
 	bool useTag = (shared_->mode() == MinimizeMode_t::enumOpt) || s.sharedContext()->concurrency() > 1;
 	if (!prepare(s, useTag)) {
+		initRoot(s); // the tag may have been pushed as new root level before the conflict
 		return false;
 	}
 	if (enum_ && !shared_->optimize() && !enum_->integrateBound(s)) {
