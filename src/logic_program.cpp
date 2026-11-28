@@ -213,6 +213,7 @@ struct LogicProgram::Aux {
 	VarVec    project;      // atoms in projection directives
 	VarVec    external;     // atoms in external directives
 	IdSet     skippedHeads; // heads of rules that have been removed during parsing
+	VarVec    defExternal;  // frozen atoms that occur in a rule head in this step
 };
 
 struct LogicProgram::IndexData {
@@ -790,6 +791,9 @@ LogicProgram& LogicProgram::addDomHeuristic(Atom_t atom, DomModType type, int bi
 }
 LogicProgram& LogicProgram::addRule(const Rule& rule) {
 	check_not_frozen();
+	for (Potassco::AtomSpan::iterator it = Potassco::begin(rule.head), end = Potassco::end(rule.head); it != end; ++it) {
+		if (validAtom(*it) && getRootAtom(*it)->frozen()) { auxData_->defExternal.push_back(*it); }
+	}
 	SRule meta;
 	if (simplifyRule(rule, rule_, meta)) {
 		Rule sRule = rule_.rule();
@@ -1176,6 +1180,13 @@ void LogicProgram::transformIntegrity(uint32 nAtoms, uint32 maxAux) {
 }
 
 void LogicProgram::prepareExternals() {
+	// An external with a rule in this step is no longer external, even if the rule was simplified away
+	// (e.g. its body became false): mark it as released, as in pushHead() for rules with a false head.
+	for (VarVec::const_iterator it = auxData_->defExternal.begin(), end = auxData_->defExternal.end(); it != end; ++it) {
+		PrgAtom* a = getRootAtom(*it);
+		if (a->frozen() && a->supports() == 0) { a->addSupport(PrgEdge::noEdge()); }
+	}
+	auxData_->defExternal.clear();
 	if (auxData_->external.empty()) { return; }
 	VarVec& external = auxData_->external;
 	VarVec::iterator j = external.begin();
