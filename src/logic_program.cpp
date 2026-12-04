@@ -1752,7 +1752,7 @@ auto LogicProgram::finalizeDisjunctions(Preprocessor& p, uint32_t numSccs) -> Sc
                     dx = bot;
                     break;
                 }
-                if (at->inUpper()) {
+                if (at->inUpper() && at->value() != value_false) {
                     head.push_back(aId);
                     if (at->inScc()) {
                         sccMap.add(at->scc());
@@ -1766,6 +1766,15 @@ auto LogicProgram::finalizeDisjunctions(Preprocessor& p, uint32_t numSccs) -> Sc
                     }
                 }
                 dx = not supports.empty() ? dx : bot;
+            }
+            if (dx != bot && head.empty()) { // all head atoms are false: so are the supports
+                for (auto* b : supports) {
+                    if (not b->assignValue(value_false) || not b->propagateValue(*this, true)) {
+                        setConflict();
+                        break;
+                    }
+                }
+                dx = bot;
             }
         }
         // disjunction has a variable but is not relevant - fix the value of the variable

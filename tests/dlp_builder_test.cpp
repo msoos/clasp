@@ -484,5 +484,29 @@ TEST_CASE("Disjunctive logic programs", "[asp][dlp]") {
                                                                 "x_7|x_2 :- x_1.\n");
         CHECK(lp.endProgram());
     }
+
+    SECTION("testAllHeadsFalse") {
+        // preprocessing finds x_6 and x_7 false, so the support x_5 of their disjunction must be false, too
+        lpAdd(lp.start(ctx, LogicProgram::AspOptions().ext(LogicProgram::mode_transform_card)),
+              "x_1.\n"
+              "x_3 | x_4 :- x_1.\n"
+              "x_5 :- x_4.\n"
+              "x_6 | x_7 :- x_5.\n"
+              "{x_6}.\n"
+              "{x_7}.\n"
+              "{x_8}.\n"
+              ":- x_9.\n"
+              ":- x_10.\n"
+              ":- x_11.\n"
+              "x_12 :- 1 {not x_6, not x_8}.\n"
+              "x_9 :- not x_12.\n"
+              "x_13 :- 1 {not x_7, not x_8}.\n"
+              "x_10 :- not x_13.\n"
+              "x_14 :- 1 {x_8}.\n"
+              "x_11 :- not x_14.\n");
+        REQUIRE((lp.endProgram() && ctx.endInit()));
+        REQUIRE(ctx.master()->isFalse(lp.getLiteral(4)));
+        REQUIRE(ctx.master()->isTrue(lp.getLiteral(3)));
+    }
 }
 } // namespace Clasp::Test
