@@ -267,11 +267,11 @@ public:
             for (auto cube : term->conditions()) {
                 if (std::ranges::all_of(cube, [&](Id_t x) {
                         auto xLit = prg_ ? prg_->getLiteral(x) : Literal::fromRep(x);
-                        if (auto ok = m.isTrue(xLit); ok || not cons) {
-                            return ok;
+                        if (not cons || not(prg_ ? signId(x) : xLit.flagged())) {
+                            return m.isTrue(xLit);
                         }
-                        auto isNeg = prg_ ? signId(x) : xLit.flagged();
-                        return isNeg && not m.isTrue(~xLit);
+                        // not a: a is not a consequence (whether ~a is one depends on which literals are tracked)
+                        return not m.isTrue(~xLit);
                     })) {
                     return term;
                 }
