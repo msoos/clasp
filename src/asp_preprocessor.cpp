@@ -282,10 +282,12 @@ auto Preprocessor::addBodyVar(uint32_t bodyId) -> PrgBody* {
 bool Preprocessor::addHeadsToUpper(const PrgBody* body) {
     bool ok    = not prg_->hasConflict();
     int  dirty = 0;
-    for (auto h : body->heads()) {
+    // index-based: adding a head to body (e.g. from a shrinking disjunction) may move its heads
+    for (uint32_t i = 0, end = size32(body->heads()); i != end && i < size32(body->heads()); ++i) {
         if (not ok) {
             break;
         }
+        auto  h       = body->heads()[i];
         auto* head    = prg_->getHead(h);
         auto  support = PrgEdge::newEdge(*body, h.type());
         if (head->relevant() && head->value() != value_false) {
