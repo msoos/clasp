@@ -1377,8 +1377,9 @@ bool LogicProgram::transformNoAux(const Rule& r) {
 void LogicProgram::transformExtended() {
     uint32_t      a = numAtoms();
     RuleTransform tm(*this);
-    for (auto& rb : extended_) {
-        auto sink(std::move(rb)); // destroy rule at scope exit
+    // index-based: transforming a rule may add extended rules (and reallocate extended_)
+    for (uint32_t i = 0; i != size32(extended_); ++i) {
+        auto sink(std::move(extended_[i])); // destroy rule at scope exit
         Rule r = sink.rule();
         upStat(r.ht, -1);
         upStat(r.bt, -1);
