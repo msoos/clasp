@@ -105,7 +105,9 @@ struct ParallelSolve::SharedData {
         ctx->report(MessageEvent(s, op, MessageEvent::completed, time));
     }
     void clearQueue() { workQ.clear(); }
-    bool requestWork(const Solver& s, Path& out) {
+    // noWork is set if there is no work left at all (not just because of a sync or terminate request)
+    bool requestWork(const Solver& s, Path& out, bool& noWork) {
+        noWork = false;
         if (const auto m = Potassco::nth_bit<uint64_t>(s.id()); Potassco::test_mask(initVec.load(), m)) {
             // do not take over ownership of initial gp!
             if (not allowSplit()) {
@@ -121,6 +123,7 @@ struct ParallelSolve::SharedData {
             }
         }
         if (not allowSplit()) {
+            noWork = true;
             return false;
         }
         reportSent(s, MessageEvent::split);
@@ -137,6 +140,7 @@ struct ParallelSolve::SharedData {
             }
             postMessage(msg_split, false);
             if (not enterWait(lock)) {
+                noWork = true;
                 break;
             }
         }
@@ -550,6 +554,7 @@ bool ParallelSolve::doInterrupt() noexcept {
 // tries to get new work for the given solver
 bool ParallelSolve::requestWork(Solver& s, Path& out) {
     bool gotWork = false;
+    bool noWork  = false;
     for (int popped = 0; not shared_->terminate();) {
         // only clear path and stop conflict - we don't propagate() here
         // because we would then have to handle any eventual conflicts
@@ -562,7 +567,7 @@ bool ParallelSolve::requestWork(Solver& s, Path& out) {
             // this but did not yet have a chance to react on it
             waitOnSync(s);
         }
-        else if (gotWork = gotWork || shared_->requestWork(s, out); gotWork) {
+        else if (gotWork = gotWork || shared_->requestWork(s, out, noWork); gotWork) {
             assert(s.decisionLevel() == 0);
             // got new work from work-queue
             // propagate any new facts before starting new work
@@ -574,8 +579,9 @@ bool ParallelSolve::requestWork(Solver& s, Path& out) {
             // via the call to popRootLevel()
             popped = 0;
         }
-        else if (not shared_->synchronize()) {
+        else if (noWork && not shared_->synchronize()) {
             // no work left - quitting time?
+            // (without noWork, the request may have been cut short by a sync that has completed by now)
             terminate(s, true);
         }
     }
