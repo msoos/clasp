@@ -1092,6 +1092,7 @@ auto LogicProgram::addRule(const Rule& rule) -> LogicProgram& {
             else {
                 // make sure we have all head atoms
                 for (auto head : sRule.head) { resize(head); }
+                assert(sRule.ht != HeadType::choice || not sRule.head.empty());
                 extended_.emplace_back(rule_);
             }
         }
@@ -2365,7 +2366,8 @@ bool LogicProgram::pushHead(HeadType ht, Potassco::AtomSpan head, Weight_t slack
         }
     }
     atomState_.clearRule(out.head());
-    return not sat || (ht == HeadType::choice && not out.head().empty());
+    // a choice rule without head atoms is a no-op (and as an extended rule it would be transformed forever)
+    return ht == HeadType::choice ? not out.head().empty() : not sat;
 }
 
 bool LogicProgram::simplifyRule(const Rule& r, Potassco::RuleBuilder& out, SRule& meta) {
