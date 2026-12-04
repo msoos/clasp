@@ -618,6 +618,8 @@ public:
         virtual auto next() -> const char* = 0;
         //! Shall return the type of this theory extension.
         [[nodiscard]] virtual Type type() const { return type_theory; }
+        //! Shall return the literals that decide the output (candidates for consequences).
+        [[nodiscard]] virtual auto conditions() const -> LitView { return {}; }
     };
     using TheoryPtr  = TaggedPtr<Theory>;
     using PredVec    = Vector_t<PredType>;

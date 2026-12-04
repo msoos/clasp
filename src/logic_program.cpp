@@ -260,6 +260,7 @@ public:
         return nullptr;
     }
     [[nodiscard]] auto type() const -> OutputTable::Type override { return OutputTable::type_term; }
+    [[nodiscard]] auto conditions() const -> LitView override { return condLits_; }
     [[nodiscard]] auto isTrue(const Model& m, Id_t termId) const -> const ShowTerm* {
         auto cons = m.consequences();
         if (auto* term = termId < size32(terms_) ? terms_[termId] : nullptr; term) {
@@ -348,6 +349,17 @@ public:
                 }
             }
         }
+        condLits_.clear(); // isTrue() needs the consequence state of the atoms in conditions
+        for (const auto* term : terms_) {
+            if (term && term->isOpen()) {
+                for (auto cube : term->conditions()) {
+                    for (auto x : cube) {
+                        auto lit = prg_->getLiteral(x);
+                        condLits_.push_back(signId(x) ? ~lit : lit);
+                    }
+                }
+            }
+        }
         auto cmp = static_cast<Potassco::AtomCompare>(-1);
         switch (sorting) {
             case sort_name        : cmp = Potassco::AtomCompare::cmp_default; break;
@@ -397,6 +409,7 @@ private:
     LogicProgram*  prg_{nullptr};
     SharedContext* ctx_{nullptr};
     const Model*   model_{nullptr};
+    LitVec         condLits_;
     IdView         mView_;
     TermMap        terms_;
     IdVec          sorted_;

@@ -422,6 +422,9 @@ auto CBConsequences::doInit(SharedContext& ctx, SharedMinimizeData* m, int) -> E
     if (out.projectMode() == ProjectMode::output) {
         for (const auto& pred : out.pred_range()) { addLit(ctx, pred.cond, flagLit); }
         for (auto v : out.vars_range()) { addLit(ctx, posLit(v), flagLit); }
+        for (const auto& th : out.theory_range()) {
+            for (auto lit : th->conditions()) { addLit(ctx, lit, flagLit); }
+        }
     }
     else {
         for (auto lit : out.proj_range()) { addLit(ctx, lit, flagLit); }
