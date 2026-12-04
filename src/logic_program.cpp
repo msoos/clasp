@@ -1015,6 +1015,11 @@ auto LogicProgram::addAssumption(Potassco::LitSpan cube) -> LogicProgram& {
             ctx()->setFrozen(var, true);
         }
     }
+    else {
+        for (auto a : cube) {
+            resize(Potassco::atom(a)); // otherwise newAtom() could hand out the atom again, e.g. as an aux atom
+        }
+    }
     appendVec(assume_, cube);
     return *this;
 }
