@@ -389,7 +389,7 @@ void ClaspVmtf::setConfig(const HeuParams& params) {
 void ClaspVmtf::startInit(const Solver& s) { score_.resize(s.numVars() + 1, VarInfo()); }
 
 void ClaspVmtf::addToList(Var_t v) {
-    assert(v && v < score_.size() && not inList(v));
+    assert(v && v < score_.size() && not inList(v) && nList_ + 1 < score_.size());
     VarInfo& link   = score_[v];
     Var_t    tl     = score_[0].prev;
     link.next       = 0;
@@ -402,6 +402,7 @@ void ClaspVmtf::addToList(Var_t v) {
 void ClaspVmtf::removeFromList(Var_t v) {
     assert(v && v < score_.size() && inList(v));
     VarInfo& link          = score_[v];
+    assert(score_[link.next].prev == v && score_[link.prev].next == v && nList_ > 0);
     score_[link.next].prev = link.prev;
     score_[link.prev].next = link.next;
     link.prev = link.next = 0;
