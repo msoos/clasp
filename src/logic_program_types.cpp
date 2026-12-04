@@ -1023,7 +1023,10 @@ bool PrgBody::simplifyBody(LogicProgram& prg, bool strong, uint32_t* eqId) {
             }
             prg.getAtom(a)->removeDep(id(), not it->sign());
         }
-        else if (not mark || not ctx.marked(aLit)) {
+        else if (not mark || not ctx.marked(aLit) ||
+                 (type() != BodyType::normal && lits[findLit(prg, aLit)].sign() != it->sign())) {
+            // a positive and a negative subgoal with the same literal are kept apart in sum bodies:
+            // merging them would add or drop the positive dependency for the other's weight
             if (mark) {
                 ctx.mark(aLit);
             }
