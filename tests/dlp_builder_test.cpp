@@ -508,5 +508,39 @@ TEST_CASE("Disjunctive logic programs", "[asp][dlp]") {
         REQUIRE(ctx.master()->isFalse(lp.getLiteral(4)));
         REQUIRE(ctx.master()->isTrue(lp.getLiteral(3)));
     }
+
+    SECTION("testLastDisjAtomRemoved") {
+        // x_7 is removed as false before x_6 becomes false, so the support x_5 of x_6 | x_7 must be false
+        lpAdd(lp.start(ctx, LogicProgram::AspOptions().ext(LogicProgram::mode_transform_card)),
+              "x_1. x_2. x_12.\n"
+              "x_3 | x_4 :- x_1.\n"
+              "x_5 :- x_4.\n"
+              "x_6 | x_7 :- x_5.\n"
+              "{x_7}. {x_8}. {x_10}. {x_20}. {x_22}. {x_23}.\n"
+              "{x_13} :- x_12, x_2.\n"
+              "x_9 :- x_8.\n"
+              "x_21 :- x_20.\n"
+              "x_14 :- x_2, x_13.\n"
+              "x_17 :- not x_10.\n"
+              "x_17 :- x_13.\n"
+              "x_19 :- x_8.\n"
+              "x_19 :- x_10.\n"
+              "x_27 :- 1 {not x_6, not x_9}.\n"
+              "x_28 :- 1 {x_14}.\n"
+              "x_29 :- 1 {x_17}.\n"
+              "x_30 :- 1 {x_19}.\n"
+              "x_31 :- 1 {not x_7, not x_21}.\n"
+              "x_32 :- 1 {x_21}.\n"
+              ":- not x_27.\n"
+              ":- not x_15, x_12.\n"
+              "x_15 :- not x_28.\n"
+              ":- not x_29.\n"
+              ":- not x_30.\n"
+              ":- not x_31.\n"
+              ":- not x_32.\n");
+        REQUIRE((lp.endProgram() && ctx.endInit()));
+        REQUIRE(ctx.master()->isFalse(lp.getLiteral(4)));
+        REQUIRE(ctx.master()->isTrue(lp.getLiteral(3)));
+    }
 }
 } // namespace Clasp::Test

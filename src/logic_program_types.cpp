@@ -1536,18 +1536,26 @@ void PrgDisj::disconnect(const LogicProgram& prg) {
     for (auto e : supports()) { prg.getBody(e.node())->removeHead(this, PrgEdge::normal, PrgBody::BackEdge::keep); }
 }
 
-bool PrgDisj::propagateAssigned(const LogicProgram& prg, PrgHead* head, EdgeType t) {
+bool PrgDisj::propagateAssigned(LogicProgram& prg, PrgHead* head, EdgeType t) {
     assert(head->isAtom() && t == PrgEdge::choice);
     if (node_cast<PrgAtom>(head)->isFact() || head->value() == value_false) {
         bool drop = head->value() == value_true;
         if (head->value() == value_false && removeFirst(std::span{atoms_, size()}, head->id())) {
             head->removeSupport(PrgEdge::newEdge(*this, t));
             if (--data_ == 1u) {
-                if (auto* last = prg.getRootAtom(atoms_[0]); last->relevant() && not last->isFact()) {
-                    for (auto e : supports()) {
-                        if (auto* rb = prg.getRootBody(e.node()); rb->relevant()) {
-                            rb->addHead(last, PrgEdge::normal);
-                        }
+                auto* last  = prg.getRootAtom(atoms_[0]);
+                auto  supps = std::vector<PrgEdge>(supports().begin(), supports().end());
+                for (auto e : supps) {
+                    auto* rb = prg.getRootBody(e.node());
+                    if (not rb->relevant() || last->isFact()) {
+                        continue;
+                    }
+                    if (last->relevant()) {
+                        rb->addHead(last, PrgEdge::normal);
+                    }
+                    else if (last->value() == value_false && rb->value() != value_false &&
+                             (not rb->assignValue(value_false) || not rb->propagateValue(prg))) {
+                        return false; // the remaining atom is false and was removed: so are the supports
                     }
                 }
                 drop = true;
