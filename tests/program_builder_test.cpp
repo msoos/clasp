@@ -564,10 +564,11 @@ TEST_CASE("Logic program", "[asp]") {
         REQUIRE(lp.getAtom(x)->relevant());
         REQUIRE(lp.getAtom(x)->numSupports() == 1);
         const auto* supp = lp.getBody(lp.getAtom(x)->support().node());
-        REQUIRE(supp->hasWeights());
-        REQUIRE(supp->size() == 2);
+        // e and not h (from f) have the same literal but are kept apart: merging them into e would drop
+        // the external support of not h, which loses answer sets in other programs
+        REQUIRE(supp->size() == 3);
         REQUIRE(supp->bound() == 2);
-        REQUIRE(supp->weight(0) + supp->weight(1) == 3);
+        REQUIRE(supp->weight(0) + supp->weight(1) + supp->weight(2) == 3);
         REQUIRE(contains(supp->goals(), posLit(e)));
     }
 
