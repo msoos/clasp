@@ -184,6 +184,9 @@ auto WeightConstraint::propagate(Solver& s, WeightLitsRep& rep, Literal w, uint3
         }
         ++rep.lits;
     }
+    if (rep.unsat()) { // w is false and the literals forced false above leave the bound unreachable
+        return value_false;
+    }
     if (rep.lits->weight > 1 && rep.lits->weight == rep.lits[rep.size - 1].weight) {
         bnd       = rep.lits->weight;
         rep.bound = (rep.bound + (bnd - 1)) / bnd;
