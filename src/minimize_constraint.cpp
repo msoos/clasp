@@ -1094,7 +1094,8 @@ bool UncoreMinimize::pushPath(Solver& s) {
         if (todo_.shrink()) {
             return pushTrim(s);
         }
-        Wsum_t   fixW = upper_ - lower_, low = 0;
+        // saturate: without an upper bound and with a negative lower bound, upper_ - lower_ overflows
+        Wsum_t   fixW = lower_ < 0 && upper_ > weight_sum_max + lower_ ? weight_sum_max : upper_ - lower_, low = 0;
         Weight_t maxW = 0;
         uint32_t j = 0, i = 0, end = size32(assume_);
         bool     ok = true;
@@ -1290,7 +1291,7 @@ bool UncoreMinimize::handleUnsat(Solver& s, bool up, LitVec& out) {
 
 bool UncoreMinimize::addNext(Solver& s, bool allowInit) {
     popPath(s, 0);
-    const Wsum_t cmp = lower_ - upper_;
+    const Wsum_t cmp = lower_ < upper_ ? -1 : static_cast<Wsum_t>(lower_ > upper_); // lower_ - upper_ may overflow
     if (disj_) {
         for (auto cores = todo_.view(); not cores.empty();) {
             // find the end of next (null-terminated) core
