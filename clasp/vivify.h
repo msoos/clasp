@@ -33,10 +33,11 @@ namespace Clasp {
 /*!
  * Simplified version of "Revisiting Clause Vivification" (Pollitt et al., POS'25) as
  * implemented in CaDiCaL: learnt clauses are split into tiers by LBD, problem clauses form
- * a fourth tier, and each tier gets a share of a propagation budget. The literals of a candidate clause are assumed false
- * one by one (reusing decisions of the previous candidate) while the candidate itself is
- * ignored during propagation. A decision-only analysis of the resulting conflict, implied
- * literal, or falsified clause then decides whether the clause is shrunk or removed.
+ * a fourth tier, and each tier gets a share of a propagation budget. The literals of a candidate
+ * clause are assumed false one by one (reusing decisions of the previous candidate) while the
+ * candidate itself is ignored during propagation. A decision-only analysis of
+ * the resulting conflict, implied literal, or falsified clause then decides
+ * whether the clause is shrunk or removed.
  *
  * Learnt clauses of type conflict or loop are shrunk or removed. Problem clauses are only
  * shrunk, and only if their derivation cannot depend on nogoods that do not follow from the
