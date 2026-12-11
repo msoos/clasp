@@ -850,6 +850,20 @@ void JsonOutput::printExtStats(const ExtendedStats& stx, bool generator) {
     }
     popObject();
     popObject(); // Lemma
+    if (stx.vivRounds) {
+        pushObject("Vivify"sv);
+        printKeyValue("Rounds"sv, stx.vivRounds);
+        printKeyValue("Checked"sv, stx.vivChecked);
+        printKeyValue("Reused"sv, stx.vivReused);
+        printKeyValue("Shrunk"sv, stx.vivShrunk);
+        printKeyValue("Lits"sv, stx.vivLits);
+        printKeyValue("Implied"sv, stx.vivImplied);
+        printKeyValue("Subsumed"sv, stx.vivSubsumed);
+        printKeyValue("Irred"sv, stx.vivIrred);
+        printKeyValue("Cutoffs"sv, stx.vivCutoffs);
+        printKeyValue("Skipped"sv, stx.vivSkipped);
+        popObject();
+    }
     if (stx.distributed || stx.integrated) {
         pushObject("Distribution"sv);
         printKeyValue("Distributed"sv, stx.distributed);
@@ -1952,6 +1966,12 @@ void TextOutput::printSolverStats(const SolverStats& stats) {
         auto type = static_cast<ConstraintType>(i + 1);
         printKeyValue(Key::indent(names[i]), stx.lemmas(type), keyed("Average Length", num<6, 1>(stx.avgLen(type))),
                       keyed("Ratio", pct(percent(stx.lemmas(type), sum))));
+    }
+    if (stx.vivRounds) {
+        printKeyValue("Vivified", stx.vivShrunk + stx.vivImplied + stx.vivSubsumed + stx.vivIrred,
+                      keyed("Checked", stx.vivChecked), keyed("Shrunk", stx.vivShrunk),
+                      keyed("Implied", stx.vivImplied), keyed("Subsumed", stx.vivSubsumed),
+                      keyed("Irred", stx.vivIrred), keyed("Lits", stx.vivLits));
     }
     if (stx.distributed || stx.integrated) {
         printKeyValue(Key::indent("Distributed"), stx.distributed, keyed("Ratio", pct(stx.distRatio() * 100.0)),

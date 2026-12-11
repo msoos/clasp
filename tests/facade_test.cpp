@@ -2522,7 +2522,7 @@ TEST_CASE("Facade statistics", "[facade]") {
             REQUIRE(result == stats->get(r, key));
             REQUIRE(stats->type(result) == StatsType::value);
         }
-        REQUIRE(keys.size() == 253);
+        REQUIRE(keys.size() == 293);
 
         auto result = r;
         REQUIRE(stats->find(r, "problem.lp", &result));
@@ -2602,7 +2602,7 @@ TEST_CASE("Facade statistics", "[facade]") {
         REQUIRE(stats->value(stats->get(stats->root(), "problem.hcc.1.vars")) != 0.0);
         out.clear();
         getStatsKeys(*stats, stats->root(), out, "");
-        REQUIRE(out.size() == 536);
+        REQUIRE(out.size() == 636);
         REQUIRE_FALSE(contains(out, "summary.lower.0"));
         REQUIRE_FALSE(contains(out, "summary.lower"));
         REQUIRE_FALSE(contains(out, "summary.costs"));
@@ -2737,9 +2737,9 @@ TEST_CASE("Facade statistics", "[facade]") {
         REQUIRE(stats->size(root) == 4u);
         keys.clear();
         getStatsKeys(*stats, root, keys, "");
-        REQUIRE(keys.size() == 175);
-        REQUIRE(countKeys(keys, "solving.solvers") == 38u);
-        REQUIRE(countKeys(keys, "accu.solving.solvers") == 38u);
+        REQUIRE(keys.size() == 195);
+        REQUIRE(countKeys(keys, "solving.solvers") == 48u);
+        REQUIRE(countKeys(keys, "accu.solving.solvers") == 48u);
         REQUIRE(countKeys(keys, "accu.times") == 5u);
         REQUIRE(countKeys(keys, "accu.models") == 2u);
         REQUIRE(countKeys(keys, "solving.solver.") == 0u);
@@ -2752,9 +2752,9 @@ TEST_CASE("Facade statistics", "[facade]") {
         REQUIRE(stats->size(root) == 4u);
         keys.clear();
         getStatsKeys(*stats, root, keys, "");
-        REQUIRE(keys.size() == 251);
-        REQUIRE(countKeys(keys, "solving.solver.") == 38u);
-        REQUIRE(countKeys(keys, "accu.solving.solver.") == 38u);
+        REQUIRE(keys.size() == 291);
+        REQUIRE(countKeys(keys, "solving.solver.") == 48u);
+        REQUIRE(countKeys(keys, "accu.solving.solver.") == 48u);
 
         libclasp.update();
         lpAdd(asp, ":- not x3.");
@@ -2904,7 +2904,7 @@ TEST_CASE("Facade statistics", "[facade]") {
             REQUIRE(stats->find(r, key, nullptr));
             REQUIRE(stats->type(stats->get(r, key)) == StatsType::value);
         }
-        REQUIRE(keys.size() == 271);
+        REQUIRE(keys.size() == 311);
 
         struct V : StatsVisitor {
             void visitLogicProgramStats(const Asp::LpStats& stats) override {
