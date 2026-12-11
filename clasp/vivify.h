@@ -29,11 +29,11 @@
 
 namespace Clasp {
 
-//! Vivification of learnt and (optionally) problem clauses.
+//! Vivification of learnt and problem clauses.
 /*!
  * Simplified version of "Revisiting Clause Vivification" (Pollitt et al., POS'25) as
- * implemented in CaDiCaL: learnt clauses are split into tiers by LBD and each tier gets
- * a share of a propagation budget. The literals of a candidate clause are assumed false
+ * implemented in CaDiCaL: learnt clauses are split into tiers by LBD, problem clauses form
+ * a fourth tier, and each tier gets a share of a propagation budget. The literals of a candidate clause are assumed false
  * one by one (reusing decisions of the previous candidate) while the candidate itself is
  * ignored during propagation. A decision-only analysis of the resulting conflict, implied
  * literal, or falsified clause then decides whether the clause is shrunk or removed.
@@ -45,7 +45,7 @@ namespace Clasp {
 class Vivifier {
 public:
     //! Budget per round: effort per mille of the propagations since the last round, capped at maxTicks if non-zero.
-    Vivifier(uint32_t effort, uint32_t interval, uint32_t maxTicks = 0, bool irred = false);
+    Vivifier(uint32_t effort, uint32_t interval, uint32_t maxTicks = 0, bool irred = true);
 
     //! Returns true if enough conflicts happened since the last round (always if interval is 0).
     [[nodiscard]] bool due(const Solver& s) const;
