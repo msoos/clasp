@@ -55,6 +55,10 @@ bool Vivifier::irredOk(const Solver& s) const {
            not s.modelSeen();
 }
 
+namespace {
+constexpr uint64_t tier_effort[] = {4, 2, 1, 3}; // relative to each other, as in CaDiCaL
+}
+
 bool Vivifier::moreOcc(Literal a, Literal b) const {
     return occ_[a.id()] > occ_[b.id()] || (occ_[a.id()] == occ_[b.id()] && a.id() < b.id());
 }
@@ -72,7 +76,6 @@ void Vivifier::run(Solver& s) {
     if (root == 0 && not s.simplify()) {
         return;
     }
-    const bool irred = irredOk(s);
     if (s.stats.extra) {
         ++s.stats.extra->vivRounds;
     }
@@ -80,17 +83,17 @@ void Vivifier::run(Solver& s) {
     const auto saveProgress  = s.strategy_.saveProgress;
     s.strategy_.saveProgress = 0;
     stop_                    = false;
-    collect(s, irred);
+    collect(s);
     uint64_t budget = searchProps * effort_ / 1000;
     if (maxTicks_) {
         budget = std::min(budget, static_cast<uint64_t>(maxTicks_));
     }
-    constexpr uint64_t eff[4] = {4, 2, 1, 3};
-    const uint32_t     nTiers = irred ? 4 : 3;
-    const uint64_t     total  = irred ? 10 : 7;
-    uint64_t           left   = 0;
-    for (uint32_t t = 0; t != nTiers && not stop_; ++t) {
-        left = vivifyTier(s, tiers_[t], left + (budget * eff[t]) / total);
+    uint64_t total = 0;
+    for (uint32_t t = 0; t != num_tiers; ++t) { total += tiers_[t].empty() ? 0 : tier_effort[t]; }
+    for (uint64_t t = 0, left = 0; t != num_tiers && not stop_; ++t) {
+        if (not tiers_[t].empty()) { // a tier passes unused budget on to the next one
+            left = vivifyTier(s, tiers_[t], left + (budget * tier_effort[t]) / total);
+        }
     }
     for (auto& tier : tiers_) { tier.clear(); }
     s.vivIgnore_ = nullptr;
@@ -108,59 +111,63 @@ void Vivifier::run(Solver& s) {
     lastProps_ = s.numPropagations();
 }
 
-void Vivifier::collect(Solver& s, bool irred) {
+void Vivifier::collect(Solver& s) {
     occ_.assign(2 * (s.numVars() + 1), 0u);
     lits_.clear();
     std::unordered_set<const Constraint*> tried;
-    const uint32_t                        nLearnt = size32(s.learnts_);
-    const uint32_t                        nAll    = nLearnt + (irred ? size32(s.constraints_) : 0u);
-    for (uint32_t i = 0; i != nAll; ++i) {
-        const bool  isIrred = i >= nLearnt;
-        uint32_t    idx     = isIrred ? i - nLearnt : i;
-        Constraint* con     = isIrred ? s.constraints_[idx] : s.learnts_[idx];
-        ClauseHead* c       = con->clause();
-        if (not c || c->tagged()) {
-            continue;
+    for (uint32_t idx = 0; idx != size32(s.learnts_); ++idx) {
+        if (auto* c = s.learnts_[idx]->clause();
+            c && (c->type() == ConstraintType::conflict || c->type() == ConstraintType::loop)) {
+            addCandidate(s, s.learnts_[idx], idx, false, tried);
         }
-        if (isIrred ? (c->learnt() || c->type() != ConstraintType::static_)
-                    : (c->type() != ConstraintType::conflict && c->type() != ConstraintType::loop)) {
-            continue;
-        }
-        if (auto* cl = dynamic_cast<Clause*>(c); cl && cl->contracted()) {
-            continue;
-        }
-        auto first = size32(lits_);
-        bool skip  = false;
-        for (Literal x : c->toLits()) {
-            if (s.value(x.var()) == value_free) {
-                lits_.push_back(x);
-            }
-            else if (s.level(x.var()) != 0 || s.isTrue(x)) {
-                // assigned on root level: analysis could not justify a subset of this clause
-                skip = true;
-                break;
+    }
+    if (irredOk(s)) {
+        for (uint32_t idx = 0; idx != size32(s.constraints_); ++idx) {
+            if (auto* c = s.constraints_[idx]->clause(); c && not c->learnt() && c->type() == ConstraintType::static_) {
+                addCandidate(s, s.constraints_[idx], idx, true, tried);
             }
         }
-        auto size = size32(lits_) - first;
-        if (skip || size < 3) {
-            lits_.resize(first);
-            continue;
-        }
-        auto cand = std::span(lits_).subspan(first, size);
-        for (Literal x : cand) { ++occ_[x.id()]; }
-        bool wasTried = tried_.contains(con);
-        if (wasTried) {
-            tried.insert(con);
-        }
-        uint32_t lbd  = c->lbd();
-        uint32_t tier = isIrred ? 3 : (lbd <= 2 ? 0 : (lbd <= 6 ? 1 : 2));
-        tiers_[tier].push_back({con, idx, first, size, wasTried, isIrred});
     }
     tried_.swap(tried);
     auto cmp = [this](Literal a, Literal b) { return moreOcc(a, b); };
     for (auto& tier : tiers_) {
         for (const auto& c : tier) { std::ranges::sort(std::span(lits_).subspan(c.first, c.size), cmp); }
     }
+}
+
+void Vivifier::addCandidate(Solver& s, Constraint* con, uint32_t idx, bool irred,
+                            std::unordered_set<const Constraint*>& tried) {
+    ClauseHead* c = con->clause();
+    if (c->tagged()) {
+        return;
+    }
+    if (auto* cl = dynamic_cast<Clause*>(c); cl && cl->contracted()) {
+        return;
+    }
+    auto first = size32(lits_);
+    for (Literal x : c->toLits()) {
+        if (s.value(x.var()) == value_free) {
+            lits_.push_back(x);
+        }
+        else if (s.level(x.var()) != 0 || s.isTrue(x)) {
+            // assigned on root level: analysis could not justify a subset of this clause
+            lits_.resize(first);
+            return;
+        }
+    }
+    auto size = size32(lits_) - first;
+    if (size < 3) {
+        lits_.resize(first);
+        return;
+    }
+    for (Literal x : std::span(lits_).subspan(first, size)) { ++occ_[x.id()]; }
+    bool wasTried = tried_.contains(con);
+    if (wasTried) {
+        tried.insert(con);
+    }
+    uint32_t lbd  = c->lbd();
+    uint32_t tier = irred ? tier_irred : (lbd <= 2 ? 0 : (lbd <= 6 ? 1 : 2));
+    tiers_[tier].push_back({con, idx, first, size, wasTried, irred});
 }
 
 // Untried candidates first, then lexicographic w.r.t. literal occurrences so that

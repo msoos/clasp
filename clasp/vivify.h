@@ -29,15 +29,15 @@
 
 namespace Clasp {
 
-//! Vivification of learnt and problem clauses.
+//! Clause vivification.
 /*!
  * Simplified version of "Revisiting Clause Vivification" (Pollitt et al., POS'25) as
- * implemented in CaDiCaL: learnt clauses are split into tiers by LBD, problem clauses form
- * a fourth tier, and each tier gets a share of a propagation budget. The literals of a candidate
- * clause are assumed false one by one (reusing decisions of the previous candidate) while the
- * candidate itself is ignored during propagation. A decision-only analysis of
- * the resulting conflict, implied literal, or falsified clause then decides
- * whether the clause is shrunk or removed.
+ * implemented in CaDiCaL. Candidates are split into tiers, learnt clauses by LBD and problem
+ * clauses, and each tier gets a share of a propagation budget. The literals of a candidate
+ * are assumed false one by one (reusing decisions of the previous candidate) while the
+ * candidate itself is ignored during propagation. A decision-only analysis of the resulting
+ * conflict, implied literal, or falsified clause then decides whether the clause is shrunk
+ * or removed.
  *
  * Learnt clauses of type conflict or loop are shrunk or removed. Problem clauses are only
  * shrunk, and only if their derivation cannot depend on nogoods that do not follow from the
@@ -74,8 +74,13 @@ private:
     };
     enum class Result { keep, removed, shrunk, stop };
 
+    static constexpr uint32_t num_tiers  = 4;
+    static constexpr uint32_t tier_irred = num_tiers - 1;
+
     [[nodiscard]] bool irredOk(const Solver& s) const;
-    void               collect(Solver& s, bool irred);
+    void               collect(Solver& s);
+    void               addCandidate(Solver& s, Constraint* con, uint32_t idx, bool irred,
+                                    std::unordered_set<const Constraint*>& tried);
     void               sortSchedule(std::vector<Candidate>& tier);
     auto               vivifyTier(Solver& s, std::vector<Candidate>& tier, uint64_t budget) -> uint64_t;
     auto               vivifyClause(Solver& s, const Candidate& c) -> Result;
@@ -91,8 +96,8 @@ private:
     [[nodiscard]] bool exhausted(const Solver& s) const { return ticks(s) >= tierBudget_; }
     [[nodiscard]] bool inClause(Literal p) const { return p.id() < inClause_.size() && inClause_[p.id()] != 0; }
 
-    std::unordered_set<const Constraint*> tried_;    // candidates tried in previous rounds
-    std::vector<Candidate>                tiers_[4]; // schedule per tier, last one for problem clauses
+    std::unordered_set<const Constraint*> tried_;            // candidates tried in previous rounds
+    std::vector<Candidate>                tiers_[num_tiers]; // learnt clauses by LBD, then problem clauses
     std::vector<Pending>                  pending_;
     LitVec                                pendingLits_;
     LitVec                                lits_;     // literals of all candidates sorted by occurrences
