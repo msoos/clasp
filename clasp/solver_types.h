@@ -158,6 +158,26 @@ struct ExtendedStats {
          DOXY(lits in received gps), "guiding_paths_lits", VALUE(gpLits), (LHS).gpLits += (RHS).gpLits)                \
     STAT(uint32_t gps{}; DOXY(guiding paths received), "guiding_paths", VALUE(gps), (LHS).gps += (RHS).gps)            \
     STAT(uint32_t splits{}; DOXY(split requests handled), "splits", VALUE(splits), (LHS).splits += (RHS).splits)       \
+    STAT(uint64_t vivRounds{};                                                                                         \
+         DOXY(vivification rounds), "vivify_rounds", VALUE(vivRounds), (LHS).vivRounds += (RHS).vivRounds)             \
+    STAT(uint64_t vivChecked{}; DOXY(clauses checked by vivification), "vivify_checked", VALUE(vivChecked),            \
+                                (LHS).vivChecked += (RHS).vivChecked)                                                  \
+    STAT(uint64_t vivReused{}; DOXY(decisions reused by vivification), "vivify_reused", VALUE(vivReused),              \
+                               (LHS).vivReused += (RHS).vivReused)                                                     \
+    STAT(uint64_t vivShrunk{};                                                                                         \
+         DOXY(clauses shrunk by vivification), "vivify_shrunk", VALUE(vivShrunk), (LHS).vivShrunk += (RHS).vivShrunk)  \
+    STAT(uint64_t vivLits{};                                                                                           \
+         DOXY(literals removed by vivification), "vivify_lits", VALUE(vivLits), (LHS).vivLits += (RHS).vivLits)        \
+    STAT(uint64_t vivImplied{}; DOXY(clauses removed by vivification due to an implied literal), "vivify_implied",     \
+                                VALUE(vivImplied), (LHS).vivImplied += (RHS).vivImplied)                               \
+    STAT(uint64_t vivSubsumed{}; DOXY(clauses subsumed during vivification), "vivify_subsumed", VALUE(vivSubsumed),    \
+                                 (LHS).vivSubsumed += (RHS).vivSubsumed)                                               \
+    STAT(uint64_t vivIrred{}; DOXY(problem clauses shrunk by vivification), "vivify_irred", VALUE(vivIrred),           \
+                              (LHS).vivIrred += (RHS).vivIrred)                                                        \
+    STAT(uint64_t vivCutoffs{}; DOXY(vivification budget exhausted inside a candidate), "vivify_cutoffs",              \
+                                VALUE(vivCutoffs), (LHS).vivCutoffs += (RHS).vivCutoffs)                               \
+    STAT(uint64_t vivSkipped{}; DOXY(vivification candidates skipped because the db changed), "vivify_skipped",        \
+                                VALUE(vivSkipped), (LHS).vivSkipped += (RHS).vivSkipped)                               \
     STAT(NO_ARG, "lemmas_conflict", VALUE(learnts[0]), (LHS).learnts[0] += (RHS).learnts[0])                           \
     STAT(NO_ARG, "lemmas_loop", VALUE(learnts[1]), (LHS).learnts[1] += (RHS).learnts[1])                               \
     STAT(NO_ARG, "lemmas_other", VALUE(learnts[2]), (LHS).learnts[2] += (RHS).learnts[2])                              \

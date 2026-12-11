@@ -348,6 +348,15 @@ OPTION(partial_check, "", ARG(implicit("50")), "Configure partial stability test
        return (arg.get(p, h) || (arg.off() && SET(d, 1u))) && SET(SELF.fwdCheck.disable, d) && SET_LEQ(SELF.fwdCheck.highPct, p, 100u) && SET_OR_ZERO(SELF.fwdCheck.highStep, h);},
        FUN(str) { if (auto [s, p, _, disable] = SELF.fwdCheck; not disable) p ? str << p << s : str << 0; else str << off; })
 OPTION(sign_def_disj, "@2", ARG(arg("<sign>")), "Default sign for atoms in disjunctions", STORE_U(SolverStrategies::SignHeu, SELF.fwdCheck.signDef), GET(as<SolverStrategies::SignHeu>(SELF.fwdCheck.signDef)))
+OPTION(vivify, "", ARG(implicit("50")), "Vivify nogoods on restarts [no]\n"
+       "      %A: <e>[,<i>][,<t>][,<r>]|no / Implicit: %I\n"
+       "        <e>: Effort in per mille of search propagations\n"
+       "        <i>: Base conflict interval between rounds (0=whenever possible) [1000]\n"
+       "        <t>: Cap on propagations per round (0=no cap) [0]\n"
+       "        <r>: Also shrink problem clauses (single-threaded, no optimization) [0]", FUN(arg) {
+       auto e = 0u; auto i = 1000u; auto t = 0u; auto r = 0u;
+       return (arg.off() || (arg.get(e, i, t, r) && e && r <= 1)) && SET(SELF.vivify.effort, e) && SET(SELF.vivify.interval, i) && SET(SELF.vivify.maxTicks, t) && SET(SELF.vivify.irred, r);},
+       GET_IF(SELF.vivify.effort, SELF.vivify.effort, SELF.vivify.interval, SELF.vivify.maxTicks, SELF.vivify.irred))
 OPTION(rand_freq, "!", ARG(arg("<p>")), "Make random decisions with probability %A", FUN(arg) {
        auto f = 0.0;
        return (arg.off() || arg.get(f)) && SET_R(SELF.randProb, as<float>(f), 0.0f, 1.0f);}, GET(SELF.randProb))
