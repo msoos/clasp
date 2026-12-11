@@ -353,8 +353,8 @@ OPTION(vivify, "", ARG(implicit("50")), "Vivify nogoods on restarts [no]\n"
        "        <e>: Effort in per mille of search propagations\n"
        "        <i>: Base conflict interval between rounds (0=whenever possible) [1000]\n"
        "        <t>: Cap on propagations per round (0=no cap) [0]\n"
-       "        <r>: Also shrink problem clauses (single-threaded, no optimization) [0]", FUN(arg) {
-       auto e = 0u; auto i = 1000u; auto t = 0u; auto r = 0u;
+       "        <r>: Shrink problem clauses too (single-threaded, no optimization) [1]", FUN(arg) {
+       auto e = 0u; auto i = 1000u; auto t = 0u; auto r = 1u;
        return (arg.off() || (arg.get(e, i, t, r) && e && r <= 1)) && SET(SELF.vivify.effort, e) && SET(SELF.vivify.interval, i) && SET(SELF.vivify.maxTicks, t) && SET(SELF.vivify.irred, r);},
        GET_IF(SELF.vivify.effort, SELF.vivify.effort, SELF.vivify.interval, SELF.vivify.maxTicks, SELF.vivify.irred))
 OPTION(rand_freq, "!", ARG(arg("<p>")), "Make random decisions with probability %A", FUN(arg) {
