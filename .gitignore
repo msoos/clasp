@@ -3,3 +3,6 @@ build*
 .vscode*
 CMakeLists.txt.user
 cmake-build*
+/compile_commands.json
+/tmp
+/PoS25-viv.pdf
