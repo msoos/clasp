@@ -26,6 +26,7 @@
 #include <clasp/enumerator.h>
 #include <clasp/solver.h>
 #include <clasp/util/timer.h>
+#include <clasp/vivify.h>
 
 #include <memory>
 
@@ -37,6 +38,7 @@ struct BasicSolve::State {
     using EventType = BasicSolveEvent;
     using BlockPtr  = std::unique_ptr<BlockLimit>;
     using DynPtr    = std::unique_ptr<DynamicLimit>;
+    using VivPtr    = std::unique_ptr<Vivifier>;
     State(Solver& s, const SolveParams& p);
     auto             solve(Solver& s, const SolveParams& p, SolveLimits& lim) -> Val_t;
     uint64_t         dbGrowNext;
@@ -51,6 +53,7 @@ struct BasicSolve::State {
     uint32_t         dbPinned{0};
     uint32_t         rsShuffle;
     bool             resetState{false};
+    VivPtr           vivifier;
 };
 
 BasicSolve::BasicSolve(Solver& s, const SolveLimits& lim) : BasicSolve(s, s.searchConfig(), lim) {}
@@ -127,6 +130,10 @@ BasicSolve::State::State(Solver& s, const SolveParams& p)
         rsBlock->inc  = std::max(p.restart.base(), 50u);
         rsBlock->next = std::max(block.window, block.first);
     }
+    if (p.vivify.effort) {
+        vivifier =
+            std::make_unique<Vivifier>(p.vivify.effort, p.vivify.interval, p.vivify.maxTicks, p.vivify.irred != 0);
+    }
     s.stats.lastRestart = s.stats.analyzed;
 }
 
@@ -183,6 +190,9 @@ auto BasicSolve::State::solve(Solver& s, const SolveParams& p, SolveLimits& lim)
     sLimit.restart.block = rsBlock.get();
     if (p.reduce.memMax) {
         sLimit.memory = static_cast<uint64_t>(p.reduce.memMax) << 20;
+    }
+    if (vivifier && not s.hasConflict() && s.decisionLevel() == s.rootLevel() && vivifier->due(s)) {
+        vivifier->run(s);
     }
     for (EventType progress(s, EventType::enter, 0, 0); cLimit.global;) {
         cLimit.restart   = not p.restart.local() ? sLimit.restart.conflicts : UINT64_MAX;
@@ -275,6 +285,11 @@ auto BasicSolve::State::solve(Solver& s, const SolveParams& p, SolveLimits& lim)
                 cLimit.grow = UINT64_MAX;
                 dbGrow      = ScheduleStrategy::none();
             }
+        }
+        if (vivifier && vivifier->due(s)) {
+            // restarts may be rare (e.g. blocked), so a due round implies a restart
+            s.undoUntil(0);
+            vivifier->run(s);
         }
     }
     dbPinned            = db.pinned;
