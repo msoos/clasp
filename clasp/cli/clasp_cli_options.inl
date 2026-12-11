@@ -348,7 +348,7 @@ OPTION(partial_check, "", ARG(implicit("50")), "Configure partial stability test
        return (arg.get(p, h) || (arg.off() && SET(d, 1u))) && SET(SELF.fwdCheck.disable, d) && SET_LEQ(SELF.fwdCheck.highPct, p, 100u) && SET_OR_ZERO(SELF.fwdCheck.highStep, h);},
        FUN(str) { if (auto [s, p, _, disable] = SELF.fwdCheck; not disable) p ? str << p << s : str << 0; else str << off; })
 OPTION(sign_def_disj, "@2", ARG(arg("<sign>")), "Default sign for atoms in disjunctions", STORE_U(SolverStrategies::SignHeu, SELF.fwdCheck.signDef), GET(as<SolverStrategies::SignHeu>(SELF.fwdCheck.signDef)))
-OPTION(vivify, "", ARG(implicit("50")), "Vivify nogoods on restarts [no]\n"
+OPTION(vivify, "", ARG(implicit("50")), "Vivify nogoods on restarts [50]\n"
        "      %A: <e>[,<i>][,<t>][,<r>]|no / Implicit: %I\n"
        "        <e>: Effort in per mille of search propagations\n"
        "        <i>: Base conflict interval between rounds (0=whenever possible) [1000]\n"

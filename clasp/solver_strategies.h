@@ -584,11 +584,11 @@ struct SolveParams {
         uint32_t signDef  : 2  = 0; //!< Default sign heuristic for atoms in disjunctions.
         uint32_t disable  : 1  = 0; //!< Fully disable partial checks.
     } fwdCheck;
-    struct Vivify {                 //!< Options for vivification of learnt nogoods.
-        uint32_t effort   : 16 = 0; //!< Budget in per mille of search propagations (0=disable).
-        uint32_t interval : 15 = 0; //!< Base conflict interval between vivification rounds.
-        uint32_t irred    : 1  = 1; //!< Shrink problem clauses too.
-        uint32_t maxTicks      = 0; //!< Cap on the budget of one round (0=no cap).
+    struct Vivify {                    //!< Options for vivification of nogoods.
+        uint32_t effort   : 16 = 50;   //!< Budget in per mille of search propagations (0=disable).
+        uint32_t interval : 15 = 1000; //!< Base conflict interval between vivification rounds.
+        uint32_t irred    : 1  = 1;    //!< Shrink problem clauses too.
+        uint32_t maxTicks      = 0;    //!< Cap on the budget of one round (0=no cap).
     } vivify;
 };
 
