@@ -587,7 +587,7 @@ struct SolveParams {
     struct Vivify {                    //!< Options for vivification of nogoods.
         uint32_t effort   : 16 = 50;   //!< Budget in per mille of search propagations (0=disable).
         uint32_t interval : 15 = 1000; //!< Base conflict interval between vivification rounds.
-        uint32_t irred    : 1  = 1;    //!< Shrink problem clauses too.
+        uint32_t problem  : 1  = 1;    //!< Strengthen problem clauses too.
         uint32_t maxTicks      = 0;    //!< Cap on the budget of one round (0=no cap).
     } vivify;
 };

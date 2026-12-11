@@ -37,14 +37,15 @@ namespace Clasp {
  * a subset of the literals suffices, so the rest can be dropped or the clause removed.
  *
  * Candidates are grouped into tiers (learnt clauses by LBD, then problem clauses), each with a
- * share of a propagation budget, and are propagated over clauses only. Learnt clauses are shrunk
- * or removed. Problem clauses are only shrunk, and only if no nogood that does not follow from the
- * problem can be involved (single-threaded, root level 0, no minimize statement, no model yet).
+ * share of a propagation budget, and are propagated over clauses only. Learnt clauses are
+ * strengthened or removed. Problem clauses are only strengthened, and only if no nogood that does
+ * not follow from the problem can be involved (single-threaded, root level 0, no minimize
+ * statement, no model yet).
  */
 class Vivifier {
 public:
     //! Budget per round: effort per mille of the propagations since the last round, capped at maxTicks if non-zero.
-    Vivifier(uint32_t effort, uint32_t interval, uint32_t maxTicks = 0, bool irred = true);
+    Vivifier(uint32_t effort, uint32_t interval, uint32_t maxTicks = 0, bool problem = true);
 
     //! Returns true if enough conflicts happened since the last round (always if interval is 0).
     [[nodiscard]] bool due(const Solver& s) const;
@@ -61,34 +62,34 @@ private:
         uint32_t    idx;   // position in the solver's learnt or problem db
         uint32_t    first; // position of first literal in lits_
         uint32_t    size;
-        bool        tried; // in a previous round
-        bool        irred; // problem clause
+        bool        tried;   // in a previous round
+        bool        problem; // problem clause
     };
-    struct Pending { // shrunk clause, replaces the original on the root level after the round
+    struct Pending { // strengthened clause, replaces the original on the root level after the round
         Constraint* con;
         uint32_t    idx;
         uint32_t    first; // position of first literal in pendingLits_
         uint32_t    size;
         uint32_t    removed; // number of literals removed
-        bool        irred;   // problem clause
+        bool        problem; // problem clause
     };
 
-    static constexpr uint32_t num_tiers  = 4;
-    static constexpr uint32_t tier_irred = num_tiers - 1;
+    static constexpr uint32_t num_tiers    = 4;
+    static constexpr uint32_t tier_problem = num_tiers - 1;
 
-    [[nodiscard]] bool irredOk(const Solver& s) const;
+    [[nodiscard]] bool problemOk(const Solver& s) const;
     void               collect(Solver& s);
-    void               addCandidate(Solver& s, Constraint* con, uint32_t idx, bool irred,
+    void               addCandidate(Solver& s, Constraint* con, uint32_t idx, bool problem,
                                     std::unordered_set<const Constraint*>& tried);
     void               sortSchedule(std::vector<Candidate>& tier);
     auto               vivifyTier(Solver& s, std::vector<Candidate>& tier, uint64_t budget) -> uint64_t;
     void               vivifyClause(Solver& s, const Candidate& c);
-    bool               analyze(Solver& s, bool conflict, Literal implied, bool& subsumed);
-    bool               propagate(Solver& s, const ClauseHead* ignore);
-    void               record(const Solver& s, const Candidate& c);
-    void               remove(Solver& s, const Candidate& c);
-    bool               applyPending(Solver& s);
-    [[nodiscard]] bool moreOcc(Literal a, Literal b) const;
+    bool               resolveToDecisions(Solver& s, bool conflict, Literal implied, bool& subsumed);
+    bool               propagateClauses(Solver& s, const ClauseHead* ignore);
+    void               addPending(const Solver& s, const Candidate& c);
+    void               destroyLearnt(Solver& s, const Candidate& c);
+    bool               integratePending(Solver& s);
+    [[nodiscard]] bool cmpOcc(Literal a, Literal b) const;
     // propagations plus one per checked candidate in the current tier
     [[nodiscard]] auto ticks(const Solver& s) const -> uint64_t {
         return s.numPropagations() - tierStart_ + tierChecked_;
@@ -98,11 +99,11 @@ private:
 
     std::unordered_set<const Constraint*> tried_;            // candidates tried in previous rounds
     std::vector<Candidate>                tiers_[num_tiers]; // learnt clauses by LBD, then problem clauses
-    std::vector<Pending>                  pending_;          // shrunk clauses, applied after the round
+    std::vector<Pending>                  pending_;          // strengthened clauses, applied after the round
     LitVec                                pendingLits_;      // literals of the clauses in pending_
     LitVec                                lits_;             // literals of all candidates, each sorted by occurrences
     LitVec                                sorted_;           // current candidate without literals false on level 0
-    LitVec                                learnt_;           // literals of the shrunk clause found by analysis
+    LitVec                                learnt_;           // literals of the strengthened clause found by analysis
     LitVec                                reason_;           // reason of a literal resolved in analysis
     VarVec                                marked_;           // vars marked as seen during analysis
     std::vector<uint32_t>                 occ_;              // number of occurrences of each literal in candidates
@@ -114,7 +115,7 @@ private:
     uint64_t                              tierBudget_{0};    // ticks for the current tier
     uint64_t                              tierChecked_{0};   // candidates checked in the current tier
     uint32_t                              rounds_{0};
-    bool                                  irred_;            // shrink problem clauses too
+    bool                                  problem_;          // strengthen problem clauses too
     uint64_t                              lastConflicts_{0}; // conflicts at the start of the last round
     uint64_t                              lastProps_{0};     // propagations at the end of the last round
 };
