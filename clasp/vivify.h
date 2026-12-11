@@ -32,16 +32,14 @@ namespace Clasp {
 //! Clause vivification.
 /*!
  * Simplified version of "Revisiting Clause Vivification" (Pollitt et al., POS'25) as
- * implemented in CaDiCaL. Candidates are split into tiers, learnt clauses by LBD and problem
- * clauses, and each tier gets a share of a propagation budget. The literals of a candidate
- * are assumed false one by one (reusing decisions of the previous candidate) and propagated over
- * all other clauses, but no other constraints. A decision-only analysis of the resulting
- * conflict, implied literal, or falsified clause then decides whether the clause is shrunk
- * or removed.
+ * implemented in CaDiCaL. Vivification shortens a clause by assuming its literals false one by
+ * one and propagating. If this yields a conflict or makes another literal of the clause true,
+ * a subset of the literals suffices, so the rest can be dropped or the clause removed.
  *
- * Learnt clauses of type conflict or loop are shrunk or removed. Problem clauses are only
- * shrunk, and only if their derivation cannot depend on nogoods that do not follow from the
- * problem (single-threaded, root level 0, no minimize statement, no model found yet).
+ * Candidates are grouped into tiers (learnt clauses by LBD, then problem clauses), each with a
+ * share of a propagation budget, and are propagated over clauses only. Learnt clauses are shrunk
+ * or removed. Problem clauses are only shrunk, and only if no nogood that does not follow from the
+ * problem can be involved (single-threaded, root level 0, no minimize statement, no model yet).
  */
 class Vivifier {
 public:
