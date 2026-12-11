@@ -323,6 +323,7 @@ bool Enumerator::commitSymmetric(Solver& s) {
     if (hasSymmetric(s)) {
         s.satPrepro()->extendModel(values_, sym_);
         s.stats.addModel(s.decisionLevel());
+        s.setModelSeen();
         ++model_.num;
         return true;
     }
@@ -335,6 +336,7 @@ bool Enumerator::addModel(Solver& s) {
         model_.fin  = 0;
     }
     s.stats.addModel(s.decisionLevel());
+    s.setModelSeen();
     sym_.clear();
     if (not Potassco::test_any(model_.type, Model::cons_mask)) {
         s.model(values_, sym_);

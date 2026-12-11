@@ -62,7 +62,8 @@ set(header
     ${header_path}/clasp_facade.h
     ${header_path}/model_enumerators.h
     ${header_path}/logic_program_types.h
-    ${header_path}/constraint.h)
+    ${header_path}/constraint.h
+    ${header_path}/vivify.h)
 set(ide_header "Header Files")
 source_group("${ide_header}" FILES ${header})
 set(header_util
@@ -108,6 +109,7 @@ set(src
     statistics.cpp
     timer.cpp
     unfounded_check.cpp
+    vivify.cpp
     weight_constraint.cpp)
 if(CLASP_BUILD_WITH_THREADS)
     LIST(APPEND src
