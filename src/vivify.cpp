@@ -26,28 +26,30 @@
 #include <clasp/clause.h>
 
 #include <algorithm>
-#include <cmath>
 #include <span>
 
 namespace Clasp {
 
 namespace {
 constexpr uint64_t tier_effort[] = {4, 2, 1, 3}; // relative to each other, as in CaDiCaL
-}
 
-Vivifier::Vivifier(uint32_t effort, uint32_t interval, uint32_t maxTicks, bool problem)
+// order-independent, so that a clause is recognized whatever the order of its literals
+uint64_t litKey(Literal p) {
+    uint64_t x = p.id() + 0x9e3779b97f4a7c15ull;
+    x          = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
+    x          = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
+    return x ^ (x >> 31);
+}
+} // namespace
+
+Vivifier::Vivifier(uint32_t effort, const ScheduleStrategy& sched, uint32_t maxTicks, bool problem)
     : effort_(effort)
-    , interval_(interval)
+    , sched_(sched)
     , maxTicks_(maxTicks)
     , problem_(problem) {}
 
 bool Vivifier::due(const Solver& s) const {
-    if (interval_ == 0) {
-        return true;
-    }
-    auto n    = static_cast<double>(rounds_ + 1);
-    auto need = static_cast<uint64_t>(interval_ * n * std::log10(n + 9.0));
-    return s.stats.conflicts < lastConflicts_ || s.stats.conflicts - lastConflicts_ >= need;
+    return s.stats.conflicts < lastConflicts_ || s.stats.conflicts - lastConflicts_ >= sched_.current();
 }
 
 // A problem clause may only be strengthened with learnt nogoods that follow from the problem alone.
@@ -77,7 +79,7 @@ void Vivifier::run(Solver& s) {
     const uint64_t props       = s.numPropagations();
     const uint64_t searchProps = props >= lastProps_ ? props - lastProps_ : props;
     lastConflicts_             = s.stats.conflicts;
-    ++rounds_;
+    sched_.next();
     if (root == 0 && not s.simplify()) {
         return;
     }
@@ -115,7 +117,9 @@ void Vivifier::run(Solver& s) {
 void Vivifier::collect(Solver& s) {
     occ_.assign(2 * (s.numVars() + 1), 0u);
     lits_.clear();
-    std::unordered_set<const Constraint*> tried;
+    std::ranges::sort(tried_);
+    truncateVec(tried_, std::ranges::unique(tried_).begin());
+    Vector_t<uint64_t> tried; // keys of tried candidates that are still candidates
     for (uint32_t idx = 0; idx != size32(s.learnts_); ++idx) {
         if (auto* c = s.learnts_[idx]->clause();
             c && (c->type() == ConstraintType::conflict || c->type() == ConstraintType::loop)) {
@@ -136,22 +140,21 @@ void Vivifier::collect(Solver& s) {
     }
 }
 
-void Vivifier::addCandidate(Solver& s, Constraint* con, uint32_t idx, bool problem,
-                            std::unordered_set<const Constraint*>& tried) {
+void Vivifier::addCandidate(Solver& s, Constraint* con, uint32_t idx, bool problem, Vector_t<uint64_t>& tried) {
     ClauseHead* c = con->clause();
     if (c->tagged()) {
         return;
     }
-    if (auto* cl = dynamic_cast<Clause*>(c); cl && cl->contracted()) {
-        return;
-    }
-    auto first = size32(lits_);
+    auto     first = size32(lits_);
+    uint64_t key   = 0;
     for (Literal x : c->toLits()) {
+        key += litKey(x);
         if (s.value(x.var()) == value_free) {
             lits_.push_back(x);
         }
         else if (s.level(x.var()) != 0 || s.isTrue(x)) {
-            // assigned on root level: analysis could not justify a subset of this clause
+            // assigned on root level: analysis could not justify a subset of this clause;
+            // this also skips contracted clauses, whose false tail is assigned above level 0
             lits_.resize(first);
             return;
         }
@@ -162,18 +165,18 @@ void Vivifier::addCandidate(Solver& s, Constraint* con, uint32_t idx, bool probl
         return;
     }
     for (Literal x : std::span(lits_).subspan(first, size)) { ++occ_[x.id()]; }
-    bool wasTried = tried_.contains(con);
+    bool wasTried = std::ranges::binary_search(tried_, key);
     if (wasTried) {
-        tried.insert(con);
+        tried.push_back(key);
     }
     uint32_t lbd  = c->lbd();
     uint32_t tier = problem ? tier_problem : (lbd <= 2 ? 0 : (lbd <= 6 ? 1 : 2));
-    tiers_[tier].push_back({con, idx, first, size, wasTried, problem});
+    tiers_[tier].push_back({con, key, idx, first, size, wasTried, problem});
 }
 
 // Untried candidates first, then lexicographic w.r.t. literal occurrences so that
 // candidates sharing a prefix are adjacent and can reuse decisions.
-void Vivifier::sortSchedule(std::vector<Candidate>& tier) {
+void Vivifier::sortSchedule(Vector_t<Candidate>& tier) {
     std::ranges::sort(tier, [this](const Candidate& a, const Candidate& b) {
         if (a.tried != b.tried) {
             return not a.tried;
@@ -188,7 +191,7 @@ void Vivifier::sortSchedule(std::vector<Candidate>& tier) {
     });
 }
 
-auto Vivifier::vivifyTier(Solver& s, std::vector<Candidate>& tier, uint64_t budget) -> uint64_t {
+auto Vivifier::vivifyTier(Solver& s, Vector_t<Candidate>& tier, uint64_t budget) -> uint64_t {
     sortSchedule(tier);
     tierStart_   = s.numPropagations();
     tierBudget_  = budget;
@@ -228,7 +231,7 @@ void Vivifier::vivifyClause(Solver& s, const Candidate& cand) {
     if (stx) {
         ++stx->vivChecked;
     }
-    tried_.insert(con);
+    tried_.push_back(cand.key);
 
     // The candidate may have propagated while earlier candidates were vivified.
     for (Literal x : sorted_) {

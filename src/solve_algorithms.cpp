@@ -132,7 +132,7 @@ BasicSolve::State::State(Solver& s, const SolveParams& p)
     }
     if (p.vivify.effort) {
         vivifier =
-            std::make_unique<Vivifier>(p.vivify.effort, p.vivify.interval, p.vivify.maxTicks, p.vivify.problem != 0);
+            std::make_unique<Vivifier>(p.vivify.effort, p.vivify.sched, p.vivify.maxTicks, p.vivify.problem != 0);
     }
     s.stats.lastRestart = s.stats.analyzed;
 }

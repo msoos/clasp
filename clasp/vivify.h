@@ -25,8 +25,6 @@
 
 #include <clasp/solver.h>
 
-#include <unordered_set>
-
 namespace Clasp {
 
 //! Clause vivification.
@@ -45,9 +43,9 @@ namespace Clasp {
 class Vivifier {
 public:
     //! Budget per round: effort per mille of the propagations since the last round, capped at maxTicks if non-zero.
-    Vivifier(uint32_t effort, uint32_t interval, uint32_t maxTicks = 0, bool problem = true);
+    Vivifier(uint32_t effort, const ScheduleStrategy& sched, uint32_t maxTicks = 0, bool problem = true);
 
-    //! Returns true if enough conflicts happened since the last round (always if interval is 0).
+    //! Returns true if the conflicts given by the schedule happened since the last round.
     [[nodiscard]] bool due(const Solver& s) const;
 
     //! Runs one vivification round if s is on its root level, which is also its backtrack level.
@@ -59,6 +57,7 @@ public:
 private:
     struct Candidate {
         Constraint* con;
+        uint64_t    key;   // hash of the clause's literals
         uint32_t    idx;   // position in the solver's learnt or problem db
         uint32_t    first; // position of first literal in lits_
         uint32_t    size;
@@ -79,10 +78,9 @@ private:
 
     [[nodiscard]] bool problemOk(const Solver& s) const;
     void               collect(Solver& s);
-    void               addCandidate(Solver& s, Constraint* con, uint32_t idx, bool problem,
-                                    std::unordered_set<const Constraint*>& tried);
-    void               sortSchedule(std::vector<Candidate>& tier);
-    auto               vivifyTier(Solver& s, std::vector<Candidate>& tier, uint64_t budget) -> uint64_t;
+    void               addCandidate(Solver& s, Constraint* con, uint32_t idx, bool problem, Vector_t<uint64_t>& tried);
+    void               sortSchedule(Vector_t<Candidate>& tier);
+    auto               vivifyTier(Solver& s, Vector_t<Candidate>& tier, uint64_t budget) -> uint64_t;
     void               vivifyClause(Solver& s, const Candidate& c);
     bool               resolveToDecisions(Solver& s, bool conflict, Literal implied, bool& subsumed);
     bool               propagateClauses(Solver& s, const ClauseHead* ignore);
@@ -97,27 +95,26 @@ private:
     [[nodiscard]] bool exhausted(const Solver& s) const { return ticks(s) >= tierBudget_; }
     [[nodiscard]] bool inClause(Literal p) const { return p.id() < inClause_.size() && inClause_[p.id()] != 0; }
 
-    std::unordered_set<const Constraint*> tried_;            // candidates tried in previous rounds
-    std::vector<Candidate>                tiers_[num_tiers]; // learnt clauses by LBD, then problem clauses
-    std::vector<Pending>                  pending_;          // strengthened clauses, applied after the round
-    LitVec                                pendingLits_;      // literals of the clauses in pending_
-    LitVec                                lits_;             // literals of all candidates, each sorted by occurrences
-    LitVec                                sorted_;           // current candidate without literals false on level 0
-    LitVec                                learnt_;           // literals of the strengthened clause found by analysis
-    LitVec                                reason_;           // reason of a literal resolved in analysis
-    VarVec                                marked_;           // vars marked as seen during analysis
-    std::vector<uint32_t>                 occ_;              // number of occurrences of each literal in candidates
-    std::vector<uint8_t>                  inClause_;         // literals of the current candidate
-    uint32_t                              effort_;           // budget in per mille of search propagations
-    uint32_t                              interval_;         // base number of conflicts between rounds
-    uint32_t                              maxTicks_;         // cap on the budget of one round (0 = none)
-    uint64_t                              tierStart_{0};     // propagations when the current tier started
-    uint64_t                              tierBudget_{0};    // ticks for the current tier
-    uint64_t                              tierChecked_{0};   // candidates checked in the current tier
-    uint32_t                              rounds_{0};
-    bool                                  problem_;          // strengthen problem clauses too
-    uint64_t                              lastConflicts_{0}; // conflicts at the start of the last round
-    uint64_t                              lastProps_{0};     // propagations at the end of the last round
+    Vector_t<uint64_t>  tried_;            // keys of candidates tried in previous rounds
+    Vector_t<Candidate> tiers_[num_tiers]; // learnt clauses by LBD, then problem clauses
+    Vector_t<Pending>   pending_;          // strengthened clauses, applied after the round
+    LitVec              pendingLits_;      // literals of the clauses in pending_
+    LitVec              lits_;             // literals of all candidates, each sorted by occurrences
+    LitVec              sorted_;           // current candidate without literals false on level 0
+    LitVec              learnt_;           // literals of the strengthened clause found by analysis
+    LitVec              reason_;           // reason of a literal resolved in analysis
+    VarVec              marked_;           // vars marked as seen during analysis
+    Vector_t<uint32_t>  occ_;              // number of occurrences of each literal in candidates
+    Vector_t<uint8_t>   inClause_;         // literals of the current candidate
+    uint32_t            effort_;           // budget in per mille of search propagations
+    ScheduleStrategy    sched_;            // conflicts between rounds
+    uint32_t            maxTicks_;         // cap on the budget of one round (0 = none)
+    uint64_t            tierStart_{0};     // propagations when the current tier started
+    uint64_t            tierBudget_{0};    // ticks for the current tier
+    uint64_t            tierChecked_{0};   // candidates checked in the current tier
+    bool                problem_;          // strengthen problem clauses too
+    uint64_t            lastConflicts_{0}; // conflicts at the start of the last round
+    uint64_t            lastProps_{0};     // propagations at the end of the last round
 };
 
 } // namespace Clasp
