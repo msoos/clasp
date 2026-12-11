@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2026-present Mate Soos
+// Copyright (c) 2026-present Potassco Team
 //
 // This file is part of Clasp. See https://potassco.org/clasp/
 //
