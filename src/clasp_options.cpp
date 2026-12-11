@@ -372,17 +372,22 @@ static auto toChars(std::string& out, ScheduleStrategy sched) -> std::string& {
     if (sched.defaulted()) {
         sched = ScheduleStrategy();
     }
+    // out may already end with the separator of a preceding field, so the type is appended without one
     auto str = Potassco::StringRef{out};
     switch (sched.type) {
         case ScheduleStrategy::sched_geom:
-            return str << "x"sv << sched.base << static_cast<double>(sched.grow) << sched.len;
+            out.append(1, 'x');
+            return str << sched.base << static_cast<double>(sched.grow) << sched.len;
         case ScheduleStrategy::sched_arith:
             if (sched.grow != 0.0f) {
-                return str << "+"sv << sched.base << static_cast<uint32_t>(sched.grow) << sched.len;
+                out.append(1, '+');
+                return str << sched.base << static_cast<uint32_t>(sched.grow) << sched.len;
             }
-            return str << "f"sv << sched.base;
+            out.append(1, 'f');
+            return str << sched.base;
         case ScheduleStrategy::sched_luby:
-            str << "l"sv << sched.base;
+            out.append(1, 'l');
+            str << sched.base;
             if (sched.len) {
                 str << sched.len;
             }

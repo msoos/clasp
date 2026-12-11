@@ -1100,6 +1100,8 @@ TEST_CASE_METHOD(OptionTest, "Cli options", "[cli]") {
         REQUIRE(config.getValue("solver.restarts") == "l,60");
         REQUIRE(config.getValue("solver.loops") == "shared");
         REQUIRE(config.getValue("solver.partial_check") == "0");
+        config.setValue("solver.del_grow", "1.1,3.0,x,100,1.5");
+        REQUIRE(config.getValue("solver.del_grow") == "1.1,3,x,100,1.5,0");
 
         REQUIRE(config.getValue("sat_prepro") == "no");
 
