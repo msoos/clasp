@@ -1024,6 +1024,9 @@ auto ClauseHead::propagate(Solver& s, Literal p, uint32_t&) -> PropResult {
         s.addWatch(~head[wLit], this);
         return PropResult(true, false);
     }
+    if (this == s.vivifyIgnore()) [[unlikely]] {
+        return PropResult(true, true);
+    }
     return PropResult(s.force(head_[1u ^ wLit], this), true);
 }
 
@@ -1036,6 +1039,7 @@ bool Solver::unitPropagate() {
         Literal    p   = assign_.qPop();
         uint32_t   idx = p.id();
         WatchList& wl  = watches_[idx];
+        ++numProps_;
         POTASSCO_PREFETCH(wl.dataBegin(), 1);
         // first: short clause BCP
         if (idx < maxIdx && not btig.propagate(*this, p)) {

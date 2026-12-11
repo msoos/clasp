@@ -648,6 +648,13 @@ public:
     }
     //! Returns true, if the solver is currently searching for a model (i.e. in search()).
     bool inSearch() const { return search_; }
+    //! Returns the clause that is currently being vivified (and must not propagate) or nullptr.
+    auto vivifyIgnore() const -> const ClauseHead* { return vivIgnore_; }
+    //! Returns the number of literals propagated so far.
+    auto numPropagations() const -> uint64_t { return numProps_; }
+    //! Returns whether this solver ever found a model.
+    [[nodiscard]] bool modelSeen() const { return modelSeen_; }
+    void               setModelSeen() { modelSeen_ = true; }
     //! Returns true, if the current assignment is conflicting.
     bool hasConflict() const { return not conflict_.empty(); }
     //! Returns true, if the solver has an active stop request.
@@ -911,6 +918,7 @@ public:
     //@}
 private:
     friend class SharedContext;
+    friend class Vivifier;
     struct DLevel {
         explicit DLevel(uint32_t pos = 0, ConstraintVec* u = nullptr) : trailPos(pos), marked(0), freeze(0), undo(u) {}
         uint32_t       trailPos : 30;
@@ -1019,6 +1027,9 @@ private:
     uint8_t            lazyRem_;       // use dirty list for watch removal?
     bool               splitReq_;      // unhandled split request?
     bool               search_;        // in search?
+    const ClauseHead*  vivIgnore_{};   // clause currently being vivified
+    uint64_t           numProps_{};    // number of literals propagated
+    bool               modelSeen_{};   // sticky: enumeration/optimization nogoods may exist
 };
 inline bool isRevLit(const Solver& s, Literal p, uint32_t maxL) {
     return s.isFalse(p) && (s.seen(p) || s.level(p.var()) < maxL);
