@@ -7,17 +7,6 @@
 - [ ] **todo**: `propagateClauses()` copies the clause part of `Solver::unitPropagate()` and depends on
   the `WatchList` layout. Factor it into one `Solver` function used by both.
 
-- [ ] **wip**: `tried_` is a `std::unordered_set` of clause pointers: no hashed containers elsewhere in
-  clasp, one allocation per entry, and reused addresses make the search depend on allocation
-  (e.g. text vs. JSON output give different conflict counts with vivification on).
-
-- [ ] **wip**: `std::vector` members instead of clasp's `Vector_t`/`LitVec`/`VarVec`.
-
-- [ ] **wip**: `dynamic_cast<Clause*>` to skip contracted clauses.
-
-- [ ] **wip**: own round schedule (`interval·n·log10(n+9)`, double math) instead of `ScheduleStrategy`,
-  parsed like the other schedules.
-
 - [ ] **todo**: `Solver::modelSeen_`, set from `Enumerator`, exists only for the vivifier. Derive it from
   existing enumeration state or keep it inside the vivifier.
 
@@ -32,6 +21,18 @@
 
 - [ ] **todo**: fuzz coverage: about 75% of fuzz runs with vivification never reach a round, mostly
   because instances are solved before the first interval/restart; only about 7% strengthen anything.
+
+- [x] **fixed**: `tried_` was a `std::unordered_set` of clause pointers: no hashed containers elsewhere
+  in clasp, one allocation per entry, and reused addresses made the search depend on allocation
+  (text vs. JSON output gave different conflict counts). Now a sorted `Vector_t` of literal keys.
+
+- [x] **fixed**: `std::vector` members instead of clasp's `Vector_t`/`LitVec`/`VarVec`.
+
+- [x] **fixed**: `dynamic_cast<Clause*>` to skip contracted clauses; the root-level check already skips
+  them, since their false tail is assigned above level 0.
+
+- [x] **fixed**: own round schedule (`interval·n·log10(n+9)`, double math) instead of `ScheduleStrategy`;
+  now `--vivify=<e>[,<t>][,<p>][,<sched>]` with default `+,1000,1000`.
 
 - [x] **fixed**: names follow clasp (strengthen, integrate, problem clauses, `resolveToDecisions()`,
   `propagateClauses()`, `destroyLearnt()`); stats keys `vivify_strengthened`, `vivify_problem`.
