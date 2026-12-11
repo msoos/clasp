@@ -69,6 +69,10 @@ void Vivifier::run(Solver& s) {
         s.searchMode() == SolverStrategies::no_learning) {
         return;
     }
+    // e.g. after a model, the enumerator leaves root assignments for search to propagate
+    if (not s.propagate()) {
+        return;
+    }
     const uint64_t props       = s.numPropagations();
     const uint64_t searchProps = props >= lastProps_ ? props - lastProps_ : props;
     lastConflicts_             = s.stats.conflicts;
