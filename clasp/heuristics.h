@@ -190,7 +190,7 @@ private:
     [[nodiscard]] auto getFront() const -> Var_t { return score_[0].next; }
 
     void addToList(Var_t v);
-    // VarInfo::inList() can't tell a single list element from a var not in the list (both links are the sentinel)
+    // true if v is in the list, also if it is the only element
     [[nodiscard]] bool inList(Var_t v) const { return score_[v].inList() || (v && score_[0].next == v); }
     void removeFromList(Var_t v);
     void moveToFront(Var_t v);
