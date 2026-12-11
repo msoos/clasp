@@ -31,6 +31,10 @@
 
 namespace Clasp {
 
+namespace {
+constexpr uint64_t tier_effort[] = {4, 2, 1, 3}; // relative to each other, as in CaDiCaL
+}
+
 Vivifier::Vivifier(uint32_t effort, uint32_t interval, uint32_t maxTicks, bool irred)
     : effort_(effort)
     , interval_(interval)
@@ -54,10 +58,6 @@ bool Vivifier::irredOk(const Solver& s) const {
            ctx.concurrency() == 1 && s.isMaster() && // other threads share problem clauses and send learnts
            not ctx.hasMinimize() &&                  // learnts may depend on the optimization bound
            not s.modelSeen();                        // learnts may depend on enumerated models
-}
-
-namespace {
-constexpr uint64_t tier_effort[] = {4, 2, 1, 3}; // relative to each other, as in CaDiCaL
 }
 
 bool Vivifier::moreOcc(Literal a, Literal b) const {
