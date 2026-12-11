@@ -61,8 +61,8 @@ private:
         uint32_t    idx;   // position in the solver's learnt or problem db
         uint32_t    first; // position of first literal in lits_
         uint32_t    size;
-        bool        tried;
-        bool        irred;
+        bool        tried; // in a previous round
+        bool        irred; // problem clause
     };
     struct Pending { // shrunk clause, replaces the original on the root level after the round
         Constraint* con;
@@ -70,7 +70,7 @@ private:
         uint32_t    first; // position of first literal in pendingLits_
         uint32_t    size;
         uint32_t    removed; // number of literals removed
-        bool        irred;
+        bool        irred;   // problem clause
     };
 
     static constexpr uint32_t num_tiers  = 4;
@@ -98,25 +98,25 @@ private:
 
     std::unordered_set<const Constraint*> tried_;            // candidates tried in previous rounds
     std::vector<Candidate>                tiers_[num_tiers]; // learnt clauses by LBD, then problem clauses
-    std::vector<Pending>                  pending_;
-    LitVec                                pendingLits_;
-    LitVec                                lits_;     // literals of all candidates sorted by occurrences
-    LitVec                                sorted_;   // non-fixed literals of the current candidate
-    LitVec                                learnt_;   // result of analysis
-    LitVec                                reason_;   // temporary
-    VarVec                                marked_;   // vars marked as seen during analysis
-    std::vector<uint32_t>                 occ_;      // number of occurrences of each literal in candidates
-    std::vector<uint8_t>                  inClause_; // literals of the current candidate
-    uint32_t                              effort_;
-    uint32_t                              interval_;
-    uint32_t                              maxTicks_;
-    uint64_t                              tierStart_{0};
-    uint64_t                              tierBudget_{0};
-    uint64_t                              tierChecked_{0};
+    std::vector<Pending>                  pending_;          // shrunk clauses, applied after the round
+    LitVec                                pendingLits_;      // literals of the clauses in pending_
+    LitVec                                lits_;             // literals of all candidates, each sorted by occurrences
+    LitVec                                sorted_;           // current candidate without literals false on level 0
+    LitVec                                learnt_;           // literals of the shrunk clause found by analysis
+    LitVec                                reason_;           // reason of a literal resolved in analysis
+    VarVec                                marked_;           // vars marked as seen during analysis
+    std::vector<uint32_t>                 occ_;              // number of occurrences of each literal in candidates
+    std::vector<uint8_t>                  inClause_;         // literals of the current candidate
+    uint32_t                              effort_;           // budget in per mille of search propagations
+    uint32_t                              interval_;         // base number of conflicts between rounds
+    uint32_t                              maxTicks_;         // cap on the budget of one round (0 = none)
+    uint64_t                              tierStart_{0};     // propagations when the current tier started
+    uint64_t                              tierBudget_{0};    // ticks for the current tier
+    uint64_t                              tierChecked_{0};   // candidates checked in the current tier
     uint32_t                              rounds_{0};
-    bool                                  irred_;
-    uint64_t                              lastConflicts_{0};
-    uint64_t                              lastProps_{0};
+    bool                                  irred_;            // shrink problem clauses too
+    uint64_t                              lastConflicts_{0}; // conflicts at the start of the last round
+    uint64_t                              lastProps_{0};     // propagations at the end of the last round
 };
 
 } // namespace Clasp
