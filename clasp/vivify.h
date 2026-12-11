@@ -53,6 +53,8 @@ public:
      * \post s.decisionLevel() == s.rootLevel() unless s.hasConflict()
      */
     void run(Solver& s);
+    //! Same as run(s) but with the given budget of propagations.
+    void run(Solver& s, uint64_t budget);
 
 private:
     struct Candidate {

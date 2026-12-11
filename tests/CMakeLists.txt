@@ -16,6 +16,7 @@ target_sources(test_clasp PRIVATE
     satelite_test.cpp
     solver_test.cpp
     unfounded_check_test.cpp
+    vivify_test.cpp
     weight_constraint_test.cpp
 )
 

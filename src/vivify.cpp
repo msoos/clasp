@@ -67,6 +67,15 @@ bool Vivifier::cmpOcc(Literal a, Literal b) const {
 }
 
 void Vivifier::run(Solver& s) {
+    const uint64_t props  = s.numPropagations();
+    uint64_t       budget = (props >= lastProps_ ? props - lastProps_ : props) * effort_ / 1000;
+    if (maxTicks_) {
+        budget = std::min(budget, static_cast<uint64_t>(maxTicks_));
+    }
+    run(s, budget);
+}
+
+void Vivifier::run(Solver& s, uint64_t budget) {
     const uint32_t root = s.rootLevel();
     if (s.decisionLevel() != root || s.backtrackLevel() != root || s.hasConflict() ||
         s.searchMode() == SolverStrategies::no_learning) {
@@ -76,9 +85,7 @@ void Vivifier::run(Solver& s) {
     if (not s.propagate()) {
         return;
     }
-    const uint64_t props       = s.numPropagations();
-    const uint64_t searchProps = props >= lastProps_ ? props - lastProps_ : props;
-    lastConflicts_             = s.stats.conflicts;
+    lastConflicts_ = s.stats.conflicts;
     sched_.next();
     if (root == 0 && not s.simplify()) {
         return;
@@ -90,10 +97,6 @@ void Vivifier::run(Solver& s) {
     const auto saveProgress  = s.strategy_.saveProgress;
     s.strategy_.saveProgress = 0;
     collect(s);
-    uint64_t budget = searchProps * effort_ / 1000;
-    if (maxTicks_) {
-        budget = std::min(budget, static_cast<uint64_t>(maxTicks_));
-    }
     uint64_t total = 0;
     for (uint32_t t = 0; t != num_tiers; ++t) { total += tiers_[t].empty() ? 0 : tier_effort[t]; }
     for (uint64_t t = 0, left = 0; t != num_tiers; ++t) {
