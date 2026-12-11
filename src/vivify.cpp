@@ -46,12 +46,14 @@ bool Vivifier::due(const Solver& s) const {
     return s.stats.conflicts < lastConflicts_ || s.stats.conflicts - lastConflicts_ >= need;
 }
 
-// Learnt nogoods from enumeration or optimization do not follow from the problem, so a problem
-// clause derived with their help would wrongly cut models in later solve calls or steps.
+// A problem clause may only be shrunk with learnt nogoods that follow from the problem alone.
 bool Vivifier::irredOk(const Solver& s) const {
     const SharedContext& ctx = *s.sharedContext();
-    return irred_ && s.rootLevel() == 0 && ctx.concurrency() == 1 && s.isMaster() && not ctx.hasMinimize() &&
-           not s.modelSeen();
+    return irred_ &&                                 // enabled by option
+           s.rootLevel() == 0 &&                     // static clauses can only be created on level 0
+           ctx.concurrency() == 1 && s.isMaster() && // other threads share problem clauses and send learnts
+           not ctx.hasMinimize() &&                  // learnts may depend on the optimization bound
+           not s.modelSeen();                        // learnts may depend on enumerated models
 }
 
 namespace {
