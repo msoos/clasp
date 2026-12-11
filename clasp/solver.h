@@ -648,8 +648,6 @@ public:
     }
     //! Returns true, if the solver is currently searching for a model (i.e. in search()).
     bool inSearch() const { return search_; }
-    //! Returns the clause that is currently being vivified (and must not propagate) or nullptr.
-    auto vivifyIgnore() const -> const ClauseHead* { return vivIgnore_; }
     //! Returns the number of literals propagated so far.
     auto numPropagations() const -> uint64_t { return numProps_; }
     //! Returns whether this solver ever found a model.
@@ -1027,7 +1025,6 @@ private:
     uint8_t            lazyRem_;       // use dirty list for watch removal?
     bool               splitReq_;      // unhandled split request?
     bool               search_;        // in search?
-    const ClauseHead*  vivIgnore_{};   // clause currently being vivified
     uint64_t           numProps_{};    // number of literals propagated
     bool               modelSeen_{};   // sticky: enumeration/optimization nogoods may exist
 };

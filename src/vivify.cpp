@@ -86,7 +86,6 @@ void Vivifier::run(Solver& s) {
     // vivify assignments must not overwrite saved phases
     const auto saveProgress  = s.strategy_.saveProgress;
     s.strategy_.saveProgress = 0;
-    stop_                    = false;
     collect(s);
     uint64_t budget = searchProps * effort_ / 1000;
     if (maxTicks_) {
@@ -94,18 +93,15 @@ void Vivifier::run(Solver& s) {
     }
     uint64_t total = 0;
     for (uint32_t t = 0; t != num_tiers; ++t) { total += tiers_[t].empty() ? 0 : tier_effort[t]; }
-    for (uint64_t t = 0, left = 0; t != num_tiers && not stop_; ++t) {
+    for (uint64_t t = 0, left = 0; t != num_tiers; ++t) {
         if (not tiers_[t].empty()) { // a tier passes unused budget on to the next one
             left = vivifyTier(s, tiers_[t], left + (budget * tier_effort[t]) / total);
         }
     }
     for (auto& tier : tiers_) { tier.clear(); }
-    s.vivIgnore_ = nullptr;
-    if (not s.hasConflict()) {
-        s.undoUntil(root);
-        if (not stop_ && not pending_.empty()) {
-            applyPending(s);
-        }
+    s.undoUntil(root);
+    if (not pending_.empty()) {
+        applyPending(s);
     }
     pending_.clear();
     pendingLits_.clear();
@@ -201,22 +197,13 @@ auto Vivifier::vivifyTier(Solver& s, std::vector<Candidate>& tier, uint64_t budg
             return 0;
         }
         ++tierChecked_;
-        if (vivifyClause(s, c) == Result::stop) {
-            stop_ = true;
-            return 0;
-        }
+        vivifyClause(s, c);
     }
     return budget - std::min(ticks(s), budget);
 }
 
-auto Vivifier::vivifyClause(Solver& s, const Candidate& cand) -> Result {
-    const auto& db = cand.irred ? s.constraints_ : s.learnts_;
-    if (cand.idx >= db.size() || db[cand.idx] != cand.con) {
-        if (auto* stx = s.stats.extra) { // db was changed behind our back
-            ++stx->vivSkipped;
-        }
-        return Result::keep;
-    }
+void Vivifier::vivifyClause(Solver& s, const Candidate& cand) {
+    assert((cand.irred ? s.constraints_ : s.learnts_)[cand.idx] == cand.con);
     Constraint*    con  = cand.con;
     const uint32_t root = s.rootLevel();
     sorted_.clear();
@@ -224,17 +211,17 @@ auto Vivifier::vivifyClause(Solver& s, const Candidate& cand) -> Result {
         if (s.value(x.var()) != value_free && s.level(x.var()) == 0) {
             if (s.isTrue(x)) {
                 if (cand.irred) {
-                    return Result::keep; // removed by the next simplify
+                    return; // removed by the next simplify
                 }
                 remove(s, cand);
-                return Result::removed;
+                return;
             }
             continue;
         }
         sorted_.push_back(x);
     }
     if (sorted_.size() < 3) {
-        return Result::keep;
+        return;
     }
     auto* stx = s.stats.extra;
     if (stx) {
@@ -270,11 +257,8 @@ auto Vivifier::vivifyClause(Solver& s, const Candidate& cand) -> Result {
         s.undoUntil(next - 1);
     }
 
-    // Failed-literal detection in lookahead runs full conflict analysis, which may add and remove learnts.
-    PostPropagator* look = s.getPost(PostPropagator::priority_reserved_look);
-    s.vivIgnore_         = con->clause();
-    bool    conflict     = false;
-    Literal implied      = lit_false;
+    bool    conflict = false;
+    Literal implied  = lit_false;
     for (Literal x : sorted_) {
         if (s.isTrue(x)) {
             implied = x;
@@ -285,33 +269,19 @@ auto Vivifier::vivifyClause(Solver& s, const Candidate& cand) -> Result {
         }
         s.assume(~x);
         --s.stats.choices;
-        const uint32_t dl = s.decisionLevel();
-        s.freezeLevel(dl); // do not split off vivification decisions
-        bool ok = look ? s.propagateUntil(look) : s.propagate();
-        if (not ok && look) {
-            s.cancelPropagation();
-        }
-        if (s.decisionLevel() != dl || s.hasStopConflict()) {
-            // e.g. integrating clauses from other threads backjumped
-            s.vivIgnore_ = nullptr;
-            if (s.hasConflict()) {
-                return Result::stop;
-            }
-            s.undoUntil(root);
-            return Result::keep;
-        }
-        if (not ok) {
+        s.freezeLevel(s.decisionLevel()); // do not split off vivification decisions
+        if (not propagate(s, con->clause())) {
+            s.assign_.qReset();
             --s.stats.conflicts;
             conflict = true;
             break;
         }
         if (exhausted(s)) {
             // out of budget in the middle of the candidate: leave it as is
-            s.vivIgnore_ = nullptr;
             if (stx) {
                 ++stx->vivCutoffs;
             }
-            return Result::keep;
+            return;
         }
     }
     if (not conflict) {
@@ -324,39 +294,35 @@ auto Vivifier::vivifyClause(Solver& s, const Candidate& cand) -> Result {
 
     bool subsumed = false;
     bool ok       = analyze(s, conflict, implied, subsumed);
-    s.vivIgnore_  = nullptr;
     if (conflict) {
         s.undoUntil(s.decisionLevel() - 1);
     }
     if (not ok) {
-        return Result::keep;
+        return;
     }
-    if (cand.irred) {
-        if (learnt_.size() >= sorted_.size()) {
-            return Result::keep;
+    if (cand.irred) { // only shrunk, see irredOk()
+        if (learnt_.size() < sorted_.size()) {
+            record(s, cand);
         }
-        pending_.push_back({con, cand.idx, size32(pendingLits_), size32(learnt_)});
-        pendingLits_.append(learnt_.begin(), learnt_.end());
-        return Result::shrunk;
+        return;
     }
     if (subsumed) {
         remove(s, cand);
         if (stx) {
             ++stx->vivSubsumed;
         }
-        return Result::removed;
+        return;
     }
     if (learnt_.size() < sorted_.size()) {
-        return shrink(s, cand);
+        record(s, cand);
+        return;
     }
     if (implied != lit_false) {
         remove(s, cand);
         if (stx) {
             ++stx->vivImplied;
         }
-        return Result::removed;
     }
-    return Result::keep;
 }
 
 // Decision-only analysis ("analyze final"): learnt_ is set to the literals of the candidate whose
@@ -439,43 +405,49 @@ bool Vivifier::analyze(Solver& s, bool conflict, Literal implied, bool& subsumed
     return ok;
 }
 
-auto Vivifier::shrink(Solver& s, const Candidate& cand) -> Result {
-    const uint32_t root = s.rootLevel();
-    ClauseHead*    c    = cand.con->clause();
-    ConstraintInfo info(c->type());
-    info.setActivity(c->activity().activity()).setLbd(std::min(c->lbd(), size32(learnt_))).setAux(c->aux());
-    if (learnt_.size() == 1 && root != 0) {
-        return Result::keep;
-    }
-    if (learnt_.size() == 1) {
-        s.undoUntil(0);
-    }
-    else {
-        // backtrack until at least two literals are free so that they can be watched
-        uint32_t top[2] = {0, 0};
-        for (Literal x : learnt_) {
-            uint32_t lv = s.value(x.var()) == value_free ? UINT32_MAX : s.level(x.var());
-            if (lv > top[0]) {
-                top[1] = std::exchange(top[0], lv);
+// Unit propagation over clauses only, ignoring the candidate. Other constraints and post propagators,
+// e.g. unfounded set checks, lookahead and theory propagators, never see the assignments, which is
+// fine since they are all undone again: assignments on the root level only happen in applyPending().
+bool Vivifier::propagate(Solver& s, const ClauseHead* ignore) {
+    assert(s.decisionLevel() > s.rootLevel());
+    const auto& btig   = s.sharedContext()->shortImplications();
+    const auto  maxIdx = btig.size();
+    uint32_t    data   = 0;
+    while (not s.assign_.qEmpty()) {
+        Literal p  = s.assign_.qPop();
+        auto&   wl = s.watches_[p.id()];
+        ++s.numProps_;
+        if (p.id() < maxIdx && not btig.propagate(s, p)) {
+            return false;
+        }
+        auto j = wl.dataBegin();
+        for (auto it = j, end = j + wl.sizeLeft(); it != end;) {
+            auto* h = *it++;
+            if (h == ignore) {
+                *j++ = h;
+                continue;
             }
-            else if (lv > top[1]) {
-                top[1] = lv;
+            auto res = h->ClauseHead::propagate(s, p, data);
+            if (res.keepWatch) {
+                *j++ = h;
+            }
+            if (not res.ok) {
+                wl.truncateLeft(std::copy_n(it, static_cast<uint32_t>(end - it), j));
+                return false;
             }
         }
-        if (top[1] != UINT32_MAX) {
-            s.undoUntil(top[1] - 1);
-        }
+        wl.truncateLeft(j);
     }
-    if (auto* stx = s.stats.extra) {
-        ++stx->vivShrunk;
-        stx->vivLits += sorted_.size() - learnt_.size();
+    return true;
+}
+
+void Vivifier::record(const Solver& s, const Candidate& cand) {
+    if (learnt_.size() == 1 && s.rootLevel() != 0) {
+        return; // a unit could only be asserted on level 0
     }
-    remove(s, cand);
-    ClauseCreator::create(s, learnt_, ClauseCreator::clause_no_heuristic, info);
-    if (learnt_.size() == 1 && not s.propagate()) {
-        return Result::stop;
-    }
-    return Result::shrunk;
+    pending_.push_back(
+        {cand.con, cand.idx, size32(pendingLits_), size32(learnt_), size32(sorted_) - size32(learnt_), cand.irred});
+    pendingLits_.append(learnt_.begin(), learnt_.end());
 }
 
 void Vivifier::remove(Solver& s, const Candidate& cand) {
@@ -484,33 +456,46 @@ void Vivifier::remove(Solver& s, const Candidate& cand) {
     s.learnts_[cand.idx] = nullptr;
 }
 
-// Static clauses can only be created on level 0. Each shrunk clause replaces the original in place,
-// so that positions in the problem db stay valid. If the new clause is unit or satisfied, the
-// original stays and is removed by the next simplify.
+// Each shrunk clause replaces the original in place, so that positions in the dbs stay valid.
+// A shrunk problem clause that is unit or satisfied leaves the original for the next simplify.
 bool Vivifier::applyPending(Solver& s) {
-    assert(s.decisionLevel() == 0);
-    constexpr auto flags = ClauseCreator::clause_explicit | ClauseCreator::clause_no_add |
-                           ClauseCreator::clause_no_heuristic | ClauseCreator::clause_force_simplify;
-    LitVec         lits;
+    assert(s.decisionLevel() == s.rootLevel());
+    auto*  stx = s.stats.extra;
+    LitVec lits;
     for (const auto& p : pending_) {
-        if (p.idx >= s.constraints_.size() || s.constraints_[p.idx] != p.con) {
-            if (auto* stx = s.stats.extra) {
+        auto& db = p.irred ? s.constraints_ : s.learnts_;
+        // the full propagation of an earlier unit runs e.g. lookahead, which may change the learnt db
+        if (p.idx >= db.size() || db[p.idx] != p.con || p.con->locked(s)) {
+            if (stx) {
                 ++stx->vivSkipped;
             }
             continue;
         }
+        const ClauseHead* c    = p.con->clause();
+        ConstraintInfo    info = p.irred ? ConstraintInfo(ConstraintType::static_) : ConstraintInfo(c->type());
+        if (not p.irred) {
+            info.setActivity(c->activity().activity()).setLbd(std::min(c->lbd(), p.size)).setAux(c->aux());
+        }
+        auto flags = ClauseCreator::clause_no_add | ClauseCreator::clause_no_heuristic;
+        if (p.irred) { // static clauses must stay explicit, since the short implication graph is shared
+            flags |= ClauseCreator::clause_explicit | ClauseCreator::clause_force_simplify;
+        }
         auto src = std::span(pendingLits_).subspan(p.first, p.size);
         lits.assign(src.begin(), src.end());
-        auto res = ClauseCreator::create(s, lits, flags, ConstraintInfo(ConstraintType::static_));
-        if (not res.ok() || (res.unit() && not s.propagate())) {
+        auto res = ClauseCreator::create(s, lits, flags, info);
+        if (not res.ok()) {
             return false;
         }
-        if (auto* stx = s.stats.extra) {
-            ++stx->vivIrred;
+        if (stx) {
+            ++(p.irred ? stx->vivIrred : stx->vivShrunk);
+            stx->vivLits += p.removed;
         }
-        if (res.local) {
+        if (res.local || not p.irred) {
             p.con->destroy(&s, true);
-            s.constraints_[p.idx] = res.local;
+            db[p.idx] = res.local;
+        }
+        if (res.unit() && not s.propagate()) {
+            return false;
         }
     }
     return true;

@@ -1024,9 +1024,6 @@ auto ClauseHead::propagate(Solver& s, Literal p, uint32_t&) -> PropResult {
         s.addWatch(~head[wLit], this);
         return PropResult(true, false);
     }
-    if (this == s.vivifyIgnore()) [[unlikely]] {
-        return PropResult(true, true);
-    }
     return PropResult(s.force(head_[1u ^ wLit], this), true);
 }
 

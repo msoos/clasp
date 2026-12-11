@@ -34,8 +34,8 @@ namespace Clasp {
  * Simplified version of "Revisiting Clause Vivification" (Pollitt et al., POS'25) as
  * implemented in CaDiCaL. Candidates are split into tiers, learnt clauses by LBD and problem
  * clauses, and each tier gets a share of a propagation budget. The literals of a candidate
- * are assumed false one by one (reusing decisions of the previous candidate) while the
- * candidate itself is ignored during propagation. A decision-only analysis of the resulting
+ * are assumed false one by one (reusing decisions of the previous candidate) and propagated over
+ * all other clauses, but no other constraints. A decision-only analysis of the resulting
  * conflict, implied literal, or falsified clause then decides whether the clause is shrunk
  * or removed.
  *
@@ -66,13 +66,14 @@ private:
         bool        tried;
         bool        irred;
     };
-    struct Pending { // shrunk problem clause, replaced on level 0 after the round
+    struct Pending { // shrunk clause, replaces the original on the root level after the round
         Constraint* con;
         uint32_t    idx;
         uint32_t    first; // position of first literal in pendingLits_
         uint32_t    size;
+        uint32_t    removed; // number of literals removed
+        bool        irred;
     };
-    enum class Result { keep, removed, shrunk, stop };
 
     static constexpr uint32_t num_tiers  = 4;
     static constexpr uint32_t tier_irred = num_tiers - 1;
@@ -83,9 +84,10 @@ private:
                                     std::unordered_set<const Constraint*>& tried);
     void               sortSchedule(std::vector<Candidate>& tier);
     auto               vivifyTier(Solver& s, std::vector<Candidate>& tier, uint64_t budget) -> uint64_t;
-    auto               vivifyClause(Solver& s, const Candidate& c) -> Result;
+    void               vivifyClause(Solver& s, const Candidate& c);
     bool               analyze(Solver& s, bool conflict, Literal implied, bool& subsumed);
-    auto               shrink(Solver& s, const Candidate& c) -> Result;
+    bool               propagate(Solver& s, const ClauseHead* ignore);
+    void               record(const Solver& s, const Candidate& c);
     void               remove(Solver& s, const Candidate& c);
     bool               applyPending(Solver& s);
     [[nodiscard]] bool moreOcc(Literal a, Literal b) const;
@@ -115,7 +117,6 @@ private:
     uint64_t                              tierChecked_{0};
     uint32_t                              rounds_{0};
     bool                                  irred_;
-    bool                                  stop_{false};
     uint64_t                              lastConflicts_{0};
     uint64_t                              lastProps_{0};
 };

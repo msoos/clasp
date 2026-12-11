@@ -176,7 +176,7 @@ struct ExtendedStats {
                               (LHS).vivIrred += (RHS).vivIrred)                                                        \
     STAT(uint64_t vivCutoffs{}; DOXY(vivification budget exhausted inside a candidate), "vivify_cutoffs",              \
                                 VALUE(vivCutoffs), (LHS).vivCutoffs += (RHS).vivCutoffs)                               \
-    STAT(uint64_t vivSkipped{}; DOXY(vivification candidates skipped because the db changed), "vivify_skipped",        \
+    STAT(uint64_t vivSkipped{}; DOXY(shrunk clauses not applied because the db changed), "vivify_skipped",             \
                                 VALUE(vivSkipped), (LHS).vivSkipped += (RHS).vivSkipped)                               \
     STAT(NO_ARG, "lemmas_conflict", VALUE(learnts[0]), (LHS).learnts[0] += (RHS).learnts[0])                           \
     STAT(NO_ARG, "lemmas_loop", VALUE(learnts[1]), (LHS).learnts[1] += (RHS).learnts[1])                               \
